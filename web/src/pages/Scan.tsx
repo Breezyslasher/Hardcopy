@@ -80,7 +80,7 @@ export function ScanPage() {
     setPhotoError('');
     const code = await decodeImageFile(file);
     if (code) onCode(code);
-    else setPhotoError('No barcode found in that photo. Try again closer, with the barcode flat and in focus.');
+    else setPhotoError('No barcode found in that photo. Try again closer, with the barcode flat, in focus and without glare, or type the number printed under it.');
     if (fileRef.current) fileRef.current.value = '';
   }
 
@@ -226,7 +226,7 @@ export function ScanPage() {
 
       <div className="flex gap-2">
         <Button className="flex-1" onClick={() => fileRef.current?.click()}>
-          Take photo
+          Take or choose a photo
         </Button>
         <input ref={fileRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => onPhoto(e.target.files?.[0])} />
       </div>
@@ -238,7 +238,7 @@ export function ScanPage() {
         </Button>
       </form>
       <p className="text-xs text-neutral-500">
-        Choosing the type first makes lookups faster and more accurate. Auto treats ISBNs as books and tries music, then a general product lookup.
+        Choosing the type first makes lookups faster and more accurate. Auto treats ISBNs as books and tries music, then Blu-ray.com (if enabled), then a general product lookup.
       </p>
     </div>
   );
