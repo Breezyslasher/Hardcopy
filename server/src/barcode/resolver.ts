@@ -66,6 +66,8 @@ export interface ResolverDeps {
 
 export interface ResolveOptions {
   type?: MediaType;
+  /** Skip the local barcode cache and ask the remote sources (e.g. to find a missing cover). */
+  remoteOnly?: boolean;
 }
 
 class Run {
@@ -348,8 +350,10 @@ export async function resolveBarcode(deps: ResolverDeps, code: string, opts: Res
   const run = new Run(deps, info);
   const type = opts.type;
 
-  run.sourcesTried.push('local');
-  run.matches.push(...localMatches(deps.db, info));
+  if (!opts.remoteOnly) {
+    run.sourcesTried.push('local');
+    run.matches.push(...localMatches(deps.db, info));
+  }
 
   if (!run.matches.length && info.normalized.length >= 8) {
     const isIsbn = info.kind === 'isbn13' || info.kind === 'isbn10';

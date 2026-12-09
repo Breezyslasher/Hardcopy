@@ -1263,6 +1263,68 @@ export interface paths {
         };
         trace?: never;
     };
+    "/api/v1/editions/{id}/cover/find": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Find a missing cover by the edition's barcode
+         * @description Looks the edition barcode up in the remote metadata sources (skipping the local barcode cache) and stores the first cover found on the edition, and on the work when it has none. Returns the edition and whether a cover was found.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            found: boolean;
+                            edition: components["schemas"]["Edition"];
+                        };
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/copies": {
         parameters: {
             query?: never;
@@ -2689,6 +2751,83 @@ export interface components {
             /** @description ISO-8601 timestamp (UTC) */
             updatedAt: string;
         };
+        CandidateInput: {
+            /** @description Provider id, e.g. "tmdb" */
+            source: string;
+            /** @description Id to pass to GET /lookup/{source}/{sourceId} */
+            sourceId: string;
+            /** @description Link to the item on the source site */
+            url?: string | null;
+            work: {
+                /** @enum {string} */
+                type: "movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "other";
+                title: string;
+                year?: number | null;
+                creators?: string[];
+                coverUrl?: string | null;
+                externalIds?: {
+                    [key: string]: string;
+                };
+                metadata?: {
+                    [key: string]: unknown;
+                } | null;
+            };
+            /** @description Present when the source knows the specific release */
+            edition: {
+                format?: string | null;
+                barcode?: string | null;
+                catalogNumber?: string | null;
+                region?: string | null;
+                publisher?: string | null;
+                releaseDate?: string | null;
+                editionName?: string | null;
+                discCount?: number | null;
+                coverUrl?: string | null;
+                externalIds?: {
+                    [key: string]: string;
+                };
+                details?: {
+                    [key: string]: unknown;
+                };
+            } | null;
+        };
+        BarcodeMatchInput: {
+            /** @description "local" for the barcode cache, otherwise the provider id */
+            source: string;
+            confidence: number;
+            /** @description Set when the match is an edition already in the catalog */
+            editionId: number | null;
+            candidate: components["schemas"]["CandidateInput"];
+        };
+        BarcodeResolutionInput: {
+            /** @description Normalized barcode */
+            barcode: string;
+            /** @enum {string} */
+            kind: "isbn13" | "isbn10" | "ean13" | "upca" | "ean8" | "unknown";
+            validChecksum: boolean;
+            /**
+             * @description confident: one match at high confidence; ambiguous: pick from matches; none: manual entry
+             * @enum {string}
+             */
+            status: "confident" | "ambiguous" | "none";
+            matches: components["schemas"]["BarcodeMatchInput"][];
+            /** @description Present when a generic UPC lookup was used */
+            parsedTitle: {
+                productName: string;
+                title: string;
+                year: number | null;
+                format: string | null;
+                markers: string[];
+                seasons: number[];
+                platform: string | null;
+                type: ("movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "other") | null;
+            } | null;
+            sourcesTried: string[];
+            errors: {
+                source: string;
+                message: string;
+            }[];
+        };
         EditionInput: {
             id: number;
             workId: number;
@@ -2788,83 +2927,6 @@ export interface components {
             descriptions: {
                 [key: string]: string;
             };
-        };
-        CandidateInput: {
-            /** @description Provider id, e.g. "tmdb" */
-            source: string;
-            /** @description Id to pass to GET /lookup/{source}/{sourceId} */
-            sourceId: string;
-            /** @description Link to the item on the source site */
-            url?: string | null;
-            work: {
-                /** @enum {string} */
-                type: "movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "other";
-                title: string;
-                year?: number | null;
-                creators?: string[];
-                coverUrl?: string | null;
-                externalIds?: {
-                    [key: string]: string;
-                };
-                metadata?: {
-                    [key: string]: unknown;
-                } | null;
-            };
-            /** @description Present when the source knows the specific release */
-            edition: {
-                format?: string | null;
-                barcode?: string | null;
-                catalogNumber?: string | null;
-                region?: string | null;
-                publisher?: string | null;
-                releaseDate?: string | null;
-                editionName?: string | null;
-                discCount?: number | null;
-                coverUrl?: string | null;
-                externalIds?: {
-                    [key: string]: string;
-                };
-                details?: {
-                    [key: string]: unknown;
-                };
-            } | null;
-        };
-        BarcodeMatchInput: {
-            /** @description "local" for the barcode cache, otherwise the provider id */
-            source: string;
-            confidence: number;
-            /** @description Set when the match is an edition already in the catalog */
-            editionId: number | null;
-            candidate: components["schemas"]["CandidateInput"];
-        };
-        BarcodeResolutionInput: {
-            /** @description Normalized barcode */
-            barcode: string;
-            /** @enum {string} */
-            kind: "isbn13" | "isbn10" | "ean13" | "upca" | "ean8" | "unknown";
-            validChecksum: boolean;
-            /**
-             * @description confident: one match at high confidence; ambiguous: pick from matches; none: manual entry
-             * @enum {string}
-             */
-            status: "confident" | "ambiguous" | "none";
-            matches: components["schemas"]["BarcodeMatchInput"][];
-            /** @description Present when a generic UPC lookup was used */
-            parsedTitle: {
-                productName: string;
-                title: string;
-                year: number | null;
-                format: string | null;
-                markers: string[];
-                seasons: number[];
-                platform: string | null;
-                type: ("movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "other") | null;
-            } | null;
-            sourcesTried: string[];
-            errors: {
-                source: string;
-                message: string;
-            }[];
         };
         MetadataProviderInput: {
             id: string;
@@ -2991,6 +3053,83 @@ export interface components {
             /** @description ISO-8601 timestamp (UTC) */
             updatedAt: string;
         };
+        Candidate: {
+            /** @description Provider id, e.g. "tmdb" */
+            source: string;
+            /** @description Id to pass to GET /lookup/{source}/{sourceId} */
+            sourceId: string;
+            /** @description Link to the item on the source site */
+            url?: string | null;
+            work: {
+                /** @enum {string} */
+                type: "movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "other";
+                title: string;
+                year?: number | null;
+                creators?: string[];
+                coverUrl?: string | null;
+                externalIds?: {
+                    [key: string]: string;
+                };
+                metadata?: {
+                    [key: string]: unknown;
+                } | null;
+            };
+            /** @description Present when the source knows the specific release */
+            edition: {
+                format?: string | null;
+                barcode?: string | null;
+                catalogNumber?: string | null;
+                region?: string | null;
+                publisher?: string | null;
+                releaseDate?: string | null;
+                editionName?: string | null;
+                discCount?: number | null;
+                coverUrl?: string | null;
+                externalIds?: {
+                    [key: string]: string;
+                };
+                details?: {
+                    [key: string]: unknown;
+                };
+            } | null;
+        };
+        BarcodeMatch: {
+            /** @description "local" for the barcode cache, otherwise the provider id */
+            source: string;
+            confidence: number;
+            /** @description Set when the match is an edition already in the catalog */
+            editionId: number | null;
+            candidate: components["schemas"]["Candidate"];
+        };
+        BarcodeResolution: {
+            /** @description Normalized barcode */
+            barcode: string;
+            /** @enum {string} */
+            kind: "isbn13" | "isbn10" | "ean13" | "upca" | "ean8" | "unknown";
+            validChecksum: boolean;
+            /**
+             * @description confident: one match at high confidence; ambiguous: pick from matches; none: manual entry
+             * @enum {string}
+             */
+            status: "confident" | "ambiguous" | "none";
+            matches: components["schemas"]["BarcodeMatch"][];
+            /** @description Present when a generic UPC lookup was used */
+            parsedTitle: {
+                productName: string;
+                title: string;
+                year: number | null;
+                format: string | null;
+                markers: string[];
+                seasons: number[];
+                platform: string | null;
+                type: ("movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "other") | null;
+            } | null;
+            sourcesTried: string[];
+            errors: {
+                source: string;
+                message: string;
+            }[];
+        };
         Edition: {
             id: number;
             workId: number;
@@ -3090,83 +3229,6 @@ export interface components {
             descriptions: {
                 [key: string]: string;
             };
-        };
-        Candidate: {
-            /** @description Provider id, e.g. "tmdb" */
-            source: string;
-            /** @description Id to pass to GET /lookup/{source}/{sourceId} */
-            sourceId: string;
-            /** @description Link to the item on the source site */
-            url?: string | null;
-            work: {
-                /** @enum {string} */
-                type: "movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "other";
-                title: string;
-                year?: number | null;
-                creators?: string[];
-                coverUrl?: string | null;
-                externalIds?: {
-                    [key: string]: string;
-                };
-                metadata?: {
-                    [key: string]: unknown;
-                } | null;
-            };
-            /** @description Present when the source knows the specific release */
-            edition: {
-                format?: string | null;
-                barcode?: string | null;
-                catalogNumber?: string | null;
-                region?: string | null;
-                publisher?: string | null;
-                releaseDate?: string | null;
-                editionName?: string | null;
-                discCount?: number | null;
-                coverUrl?: string | null;
-                externalIds?: {
-                    [key: string]: string;
-                };
-                details?: {
-                    [key: string]: unknown;
-                };
-            } | null;
-        };
-        BarcodeMatch: {
-            /** @description "local" for the barcode cache, otherwise the provider id */
-            source: string;
-            confidence: number;
-            /** @description Set when the match is an edition already in the catalog */
-            editionId: number | null;
-            candidate: components["schemas"]["Candidate"];
-        };
-        BarcodeResolution: {
-            /** @description Normalized barcode */
-            barcode: string;
-            /** @enum {string} */
-            kind: "isbn13" | "isbn10" | "ean13" | "upca" | "ean8" | "unknown";
-            validChecksum: boolean;
-            /**
-             * @description confident: one match at high confidence; ambiguous: pick from matches; none: manual entry
-             * @enum {string}
-             */
-            status: "confident" | "ambiguous" | "none";
-            matches: components["schemas"]["BarcodeMatch"][];
-            /** @description Present when a generic UPC lookup was used */
-            parsedTitle: {
-                productName: string;
-                title: string;
-                year: number | null;
-                format: string | null;
-                markers: string[];
-                seasons: number[];
-                platform: string | null;
-                type: ("movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "other") | null;
-            } | null;
-            sourcesTried: string[];
-            errors: {
-                source: string;
-                message: string;
-            }[];
         };
         MetadataProvider: {
             id: string;
