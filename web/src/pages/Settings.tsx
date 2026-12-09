@@ -97,7 +97,11 @@ function GeneralSettings({ s, admin }: { s: SettingsData; admin: boolean }) {
 
 const KEY_GROUPS: { title: string; keys: [string, string][]; help?: ReactNode }[] = [
   { title: 'TMDB (movies, TV)', keys: [['tmdbApiKey', 'API key or read access token']], help: 'themoviedb.org → Settings → API' },
-  { title: 'Discogs (music)', keys: [['discogsToken', 'Personal access token']], help: 'discogs.com → Settings → Developers' },
+  {
+    title: 'Discogs (music)',
+    keys: [['discogsToken', 'Personal access token']],
+    help: 'discogs.com → Settings → Developers. Also turns on automatic music values, refreshed on the schedule above. Prices per condition need your Discogs seller settings filled in (no need to sell); without them the lowest current listing is used.',
+  },
   { title: 'IGDB (games)', keys: [['igdbClientId', 'Twitch client ID'], ['igdbClientSecret', 'Twitch client secret']], help: 'dev.twitch.tv → Your Console → Applications' },
   { title: 'Google Books (optional)', keys: [['googleBooksApiKey', 'API key']] },
   { title: 'UPCitemdb (optional)', keys: [['upcitemdbKey', 'API key']], help: 'Without a key the free trial (about 100 lookups/day) is used.' },

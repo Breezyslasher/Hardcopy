@@ -2426,6 +2426,56 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/copies/{id}/values/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Fetch current values from automatic pricing sources now
+         * @description Asks each enabled pricing source that can price this copy (e.g. Discogs, for editions with a Discogs release id) and appends what it returns to the value history. The value is for the copy's media condition; sealed copies are valued as mint.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValueRefresh"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/values/{id}": {
         parameters: {
             query?: never;
@@ -2829,6 +2879,19 @@ export interface components {
             /** @description Newest first; includes edition-level values */
             history: components["schemas"]["PricePointInput"][];
         };
+        ValueRefreshInput: {
+            /** @description One entry per pricing source that applies to this copy; empty when none does */
+            results: {
+                /** @description Pricing source, e.g. "discogs" */
+                source: string;
+                /** @enum {string} */
+                status: "recorded" | "no_data" | "error";
+                /** @description What the value is based on, or the error */
+                message?: string;
+            }[];
+            current: components["schemas"]["PricePointInput"] | null;
+            history: components["schemas"]["PricePointInput"][];
+        };
         ValueSummaryInput: {
             /** @description The currency setting */
             currency: string;
@@ -3116,6 +3179,19 @@ export interface components {
         ValueHistory: {
             current: components["schemas"]["PricePoint"] | null;
             /** @description Newest first; includes edition-level values */
+            history: components["schemas"]["PricePoint"][];
+        };
+        ValueRefresh: {
+            /** @description One entry per pricing source that applies to this copy; empty when none does */
+            results: {
+                /** @description Pricing source, e.g. "discogs" */
+                source: string;
+                /** @enum {string} */
+                status: "recorded" | "no_data" | "error";
+                /** @description What the value is based on, or the error */
+                message?: string;
+            }[];
+            current: components["schemas"]["PricePoint"] | null;
             history: components["schemas"]["PricePoint"][];
         };
         ValueSummary: {

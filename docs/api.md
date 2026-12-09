@@ -85,6 +85,16 @@ Values are stored as an append-only history of price points (`source`,
   `history` (copy and edition points, newest first).
 - `DELETE /values/{id}` deletes a manual value. Values from automatic sources
   cannot be deleted.
+- `POST /copies/{id}/values/refresh` asks the automatic pricing sources now and
+  returns one result per source (`recorded`, `no_data` or `error`) plus the
+  updated history. Automatic values are also refreshed in the background every
+  `priceRefreshDays` days (default 7).
+
+### Automatic pricing sources
+
+| Source | Applies to | Value |
+|---|---|---|
+| `discogs` | Editions with a Discogs release id (`externalIds.discogs_release`), when a Discogs token is set | Discogs price suggestion for the copy's media condition (sealed = mint, ungraded = near mint). Without Discogs seller settings, or with no suggestion, the lowest current marketplace listing, with `conditionBasis` null. |
 - `GET /stats/summary` returns copy and work counts, total value and total paid
   per currency, and copies and value by media type.
 

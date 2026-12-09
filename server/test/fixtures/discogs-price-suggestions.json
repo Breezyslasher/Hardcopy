@@ -1,0 +1,10 @@
+{
+  "Mint (M)": { "currency": "USD", "value": 42.5 },
+  "Near Mint (NM or M-)": { "currency": "USD", "value": 38.04 },
+  "Very Good Plus (VG+)": { "currency": "USD", "value": 28.73 },
+  "Very Good (VG)": { "currency": "USD", "value": 19.42 },
+  "Good Plus (G+)": { "currency": "USD", "value": 10.11 },
+  "Good (G)": { "currency": "USD", "value": 6.39 },
+  "Fair (F)": { "currency": "USD", "value": 4.53 },
+  "Poor (P)": { "currency": "USD", "value": 2.67 }
+}

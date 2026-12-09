@@ -1157,6 +1157,61 @@
           "history"
         ]
       },
+      "ValueRefreshInput": {
+        "type": "object",
+        "properties": {
+          "results": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "source": {
+                  "type": "string",
+                  "description": "Pricing source, e.g. \"discogs\""
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "recorded",
+                    "no_data",
+                    "error"
+                  ]
+                },
+                "message": {
+                  "description": "What the value is based on, or the error",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "source",
+                "status"
+              ]
+            },
+            "description": "One entry per pricing source that applies to this copy; empty when none does"
+          },
+          "current": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PricePointInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PricePointInput"
+            }
+          }
+        },
+        "required": [
+          "results",
+          "current",
+          "history"
+        ]
+      },
       "ValueSummaryInput": {
         "type": "object",
         "properties": {
@@ -2534,6 +2589,63 @@
           }
         },
         "required": [
+          "current",
+          "history"
+        ],
+        "additionalProperties": false
+      },
+      "ValueRefresh": {
+        "type": "object",
+        "properties": {
+          "results": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "source": {
+                  "type": "string",
+                  "description": "Pricing source, e.g. \"discogs\""
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "recorded",
+                    "no_data",
+                    "error"
+                  ]
+                },
+                "message": {
+                  "description": "What the value is based on, or the error",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "source",
+                "status"
+              ],
+              "additionalProperties": false
+            },
+            "description": "One entry per pricing source that applies to this copy; empty when none does"
+          },
+          "current": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PricePoint"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PricePoint"
+            }
+          }
+        },
+        "required": [
+          "results",
           "current",
           "history"
         ],
@@ -7078,6 +7190,49 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PricePoint"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/copies/{id}/values/refresh": {
+      "post": {
+        "summary": "Fetch current values from automatic pricing sources now",
+        "tags": [
+          "values"
+        ],
+        "description": "Asks each enabled pricing source that can price this copy (e.g. Discogs, for editions with a Discogs release id) and appends what it returns to the value history. The value is for the copy's media condition; sealed copies are valued as mint.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValueRefresh"
                 }
               }
             }
