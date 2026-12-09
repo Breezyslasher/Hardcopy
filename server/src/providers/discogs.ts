@@ -85,18 +85,24 @@ export function homeRegion(settings: { language?: string | null; ebayMarketplace
   return (fromLang ?? fromEbay ?? 'US').toUpperCase();
 }
 
-/**
- * Orders pressings that share a barcode: releases from the user's region
- * first, unofficial releases (bootlegs) last; otherwise Discogs' order.
- */
 /** Whether a Discogs country counts as the user's own region. */
 export function isHomeCountry(country: string | undefined | null, region: string): boolean {
   return !!country && (HOME_COUNTRIES[region] ?? [region]).includes(country);
 }
 
+/** Next-best region for each home region: a US buyer is more likely to own a Canadian pressing than a Malaysian one. */
+const NEIGHBOR_REGION: Record<string, string> = { US: 'CA', CA: 'US', GB: 'IE', IE: 'GB', AU: 'NZ', NZ: 'AU' };
+
+/**
+ * Orders pressings that share a barcode: releases from the user's region
+ * first, then a neighboring region, unofficial releases (bootlegs) last;
+ * otherwise Discogs' order.
+ */
 export function rankPressings<T extends { country?: string; format?: string[] }>(results: T[], region: string): T[] {
-    const score = (r: T) =>
-    (isHomeCountry(r.country, region) ? 2 : 0) - ((r.format ?? []).some((f) => /unofficial/i.test(f)) ? 3 : 0);
+  const neighbor = NEIGHBOR_REGION[region];
+  const score = (r: T) =>
+    (isHomeCountry(r.country, region) ? 2 : neighbor && isHomeCountry(r.country, neighbor) ? 1 : 0) -
+    ((r.format ?? []).some((f) => /unofficial/i.test(f)) ? 3 : 0);
   return results
     .map((r, i) => ({ r, i, s: score(r) }))
     .sort((a, b) => b.s - a.s || a.i - b.i)
@@ -195,7 +201,7 @@ export const discogs: MetadataProvider = {
     const res = await ctx.http.json<{ results: SearchResult[] }>('discogs', `${API}/database/search?${params}`, {
       headers: headers(ctx),
     });
-    return (res?.results ?? []).map(fromSearch);
+    return rankPressings(res?.results ?? [], homeRegion(ctx.settings)).map(fromSearch);
   },
 
   async getById(ctx, id) {
