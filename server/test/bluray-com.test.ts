@@ -1,74 +1,69 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { BlurayRelease } from '../src/providers/unofficial/bluray-com/types.js';
-import { fakeFetch } from './fake-fetch.js';
+import { afterEach, describe, expect, it } from 'vitest';
+import { releaseFromItem } from '../src/providers/unofficial/bluray-com/map.js';
+import { fakeFetch, type Call, type Route } from './fake-fetch.js';
 import { type Client, makeClient } from './helpers.js';
 
-// Pretend the client is implemented so the chain logic can be tested; the real
-// HTTP calls do not exist until the app's traffic is captured and documented.
-const release = (over: Partial<BlurayRelease> = {}): BlurayRelease => ({
-  id: 'fake-1',
-  url: 'https://www.blu-ray.com/movies/fake-1/',
-  title: 'Test Movie',
-  year: 1999,
-  format: '4k_uhd',
-  editionName: 'Steelbook',
-  steelbook: true,
-  digibook: false,
-  slipcover: false,
-  region: 'A',
-  studio: 'Fake Studios',
-  releaseDate: '2020-09-15',
-  discCount: 2,
-  upc: '000000000031',
-  coverUrl: 'https://example.invalid/br.jpg',
-  retailerExclusive: 'Fake Retailer',
-  price: null,
-  isTv: false,
-  ...over,
-});
-const lookup = vi.fn<(ctx: unknown, upc: string) => Promise<BlurayRelease[]>>();
-vi.mock('../src/providers/unofficial/bluray-com/client.js', () => ({
-  IMPLEMENTED: true,
-  requestOptions: () => ({ minIntervalMs: 2000 }),
-  lookupBarcode: (ctx: unknown, upc: string) => lookup(ctx, upc),
-  getRelease: async () => null,
-}));
-
+const SECRET = 'fake-signing-key-for-tests';
 let c: Client;
+let calls: Call[];
 afterEach(async () => {
-  lookup.mockReset();
   await c?.app.close();
 });
 
-async function start(settings: Record<string, unknown>) {
-  const fake = fakeFetch([
-    { match: ['/search/movie'], fixture: 'tmdb-search-movie.json' },
-    { match: ['upcitemdb.com'], fixture: 'upcitemdb-movie.json' },
-  ]);
+async function start(routes: Route[], settings: Record<string, unknown> = {}) {
+  const fake = fakeFetch(routes);
+  calls = fake.calls;
   c = await makeClient({ fetch: fake.fetch });
   const res = await c.req('PATCH', '/settings', settings);
   expect(res.statusCode, res.body).toBe(200);
-  return fake.calls;
 }
 
 describe('blu-ray.com provider', () => {
-  it('is off by default', async () => {
-    await start({});
+  it('is off by default and advertises itself as unofficial', async () => {
+    await start([], {});
     const p = (await c.req('GET', '/lookup/providers')).json().find((x: { id: string }) => x.id === 'bluray_com');
     expect(p).toMatchObject({ enabled: false, unofficial: true });
     expect(p.note).toMatch(/Unofficial/);
   });
 
+  it('stays disabled when enabled but no signing key is set', async () => {
+    await start([], { blurayComEnabled: true });
+    const p = (await c.req('GET', '/lookup/providers')).json().find((x: { id: string }) => x.id === 'bluray_com');
+    expect(p.enabled).toBe(false);
+    // A scan makes no request to the API.
+    await c.req('GET', '/barcode/000000000031?type=movie');
+    expect(calls.some((x) => x.url.includes('blu-ray.com'))).toBe(false);
+  });
+
   it('enforces the 2 second floor on the request interval', async () => {
-    await start({});
+    await start([], {});
     expect((await c.req('PATCH', '/settings', { blurayComMinIntervalSeconds: 1 })).statusCode).toBe(400);
     expect((await c.req('PATCH', '/settings', { blurayComMinIntervalSeconds: 5 })).statusCode).toBe(200);
   });
 
+  it('signs the request and never leaks the key in the URL', async () => {
+    await start([{ match: ['querygtin.php'], fixture: 'bluray-querygtin.json' }], {
+      blurayComEnabled: true,
+      blurayComSecret: SECRET,
+    });
+    await c.req('GET', '/barcode/085391163926?type=movie');
+    const call = calls.find((x) => x.url.includes('querygtin.php'))!;
+    expect(call.url).toContain('gtin=085391163926');
+    expect(call.url).toMatch(/[?&]an=[0-9a-f]{32}&/); // md5 app id
+    expect(call.url).toMatch(/[?&]ah=[0-9a-f]{64}&/); // sha256 signature
+    expect(call.url).toMatch(/[?&]rs=[0-9a-f]{128}/); // sha512 signature
+    expect(call.url).not.toContain(SECRET);
+  });
+
   it('gives the exact edition, with the work enriched from TMDB', async () => {
-    const calls = await start({ blurayComEnabled: true, tmdbApiKey: 'fake-key' });
-    lookup.mockResolvedValue([release()]);
-    const r = (await c.req('GET', '/barcode/000000000031?type=movie')).json();
+    await start(
+      [
+        { match: ['querygtin.php'], fixture: 'bluray-querygtin.json' },
+        { match: ['/search/movie'], fixture: 'tmdb-search-movie.json' },
+      ],
+      { blurayComEnabled: true, blurayComSecret: SECRET, tmdbApiKey: 'fake-key' },
+    );
+    const r = (await c.req('GET', '/barcode/085391163926?type=movie')).json();
     expect(r.status).toBe('confident');
     expect(r.sourcesTried).toEqual(['local', 'bluray_com', 'tmdb']);
     expect(calls.some((x) => x.url.includes('upcitemdb'))).toBe(false);
@@ -76,31 +71,82 @@ describe('blu-ray.com provider', () => {
       source: 'bluray_com',
       confidence: 0.95,
       candidate: {
-        url: 'https://www.blu-ray.com/movies/fake-1/',
+        url: 'https://www.blu-ray.com/movies/The-Test-Movie-4K-Blu-ray/9110/',
         work: { title: 'Test Movie', externalIds: { tmdb: 'movie/900001' } },
         edition: {
           format: '4k_uhd',
-          region: 'A',
+          barcode: '085391163926',
+          region: 'A/B/C',
           publisher: 'Fake Studios',
+          releaseDate: '2020-09-15',
+          editionName: 'Steelbook',
           discCount: 2,
-          externalIds: { bluray_com: 'fake-1', bluray_com_url: 'https://www.blu-ray.com/movies/fake-1/' },
-          details: { steelbook: true, retailerExclusive: 'Fake Retailer' },
+          externalIds: {
+            bluray_com: '9110/1',
+            bluray_com_url: 'https://www.blu-ray.com/movies/The-Test-Movie-4K-Blu-ray/9110/',
+          },
+          details: { steelbook: true, slipcover: true, country: 'US' },
         },
       },
     });
   });
 
-  it('falls through to the UPC chain when Blu-ray.com fails', async () => {
-    await start({ blurayComEnabled: true, tmdbApiKey: 'fake-key' });
-    lookup.mockRejectedValue(new Error('bluray_com: HTTP 403'));
+  it('offers a pick list when a barcode has several pressings', async () => {
+    await start([{ match: ['querygtin.php'], fixture: 'bluray-querygtin-multi.json' }], {
+      blurayComEnabled: true,
+      blurayComSecret: SECRET,
+    });
+    const r = (await c.req('GET', '/barcode/085391163926?type=movie')).json();
+    expect(r.status).toBe('ambiguous');
+    expect(r.matches.map((m: { candidate: { edition: { format: string } } }) => m.candidate.edition.format)).toEqual(['bluray', '4k_uhd']);
+    expect(r.matches.every((m: { confidence: number }) => m.confidence === 0.75)).toBe(true);
+  });
+
+  it('falls through to the UPC chain when the API errors', async () => {
+    await start(
+      [
+        { match: ['querygtin.php'], body: { error: '3', message: 'forbidden' } },
+        { match: ['upcitemdb.com'], fixture: 'upcitemdb-movie.json' },
+        { match: ['/search/movie'], fixture: 'tmdb-search-movie.json' },
+      ],
+      { blurayComEnabled: true, blurayComSecret: SECRET, tmdbApiKey: 'fake-key' },
+    );
     const r = (await c.req('GET', '/barcode/000000000031?type=movie')).json();
-    expect(r.errors).toEqual([{ source: 'bluray_com', message: 'bluray_com: HTTP 403' }]);
+    expect(r.errors).toEqual([{ source: 'bluray_com', message: 'bluray_com: api error 3: forbidden' }]);
     expect(r.matches[0].source).toBe('tmdb');
   });
 
+  it('re-signs with the server timestamp on error 23', async () => {
+    let n = 0;
+    const fetch = async (url: string, init?: RequestInit) => {
+      if (url.includes('querygtin.php')) {
+        n++;
+        const body = n === 1 ? { error: '23', ts: '1700000500' } : { items: [{ pid: 1, ctid: 1, title: 'Test Movie', url: 'https://www.blu-ray.com/movies/Test-Movie-Blu-ray/1/', year: '1999' }] };
+        return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      return new Response('{"message":"nf"}', { status: 404 });
+    };
+    c = await makeClient({ fetch });
+    await c.req('PATCH', '/settings', { blurayComEnabled: true, blurayComSecret: SECRET });
+    const r = (await c.req('GET', '/barcode/085391163926?type=movie')).json();
+    expect(n).toBe(2);
+    expect(r.matches[0]?.source).toBe('bluray_com');
+  });
+
   it('is skipped for music and games', async () => {
-    await start({ blurayComEnabled: true });
+    await start([{ match: ['querygtin.php'], fixture: 'bluray-querygtin.json' }], {
+      blurayComEnabled: true,
+      blurayComSecret: SECRET,
+    });
     await c.req('GET', '/barcode/000000000031?type=game');
-    expect(lookup).not.toHaveBeenCalled();
+    expect(calls.some((x) => x.url.includes('blu-ray.com'))).toBe(false);
+  });
+
+  it('maps TV flags and multi-year ranges', () => {
+    const r = releaseFromItem(
+      { pid: 5, ctid: 1, title: 'Test Show', url: 'https://www.blu-ray.com/movies/Test-Show-Blu-ray/5/', year: '2005-2009', tvseries: 1, regions: 2 },
+      '000000000031',
+    )!;
+    expect(r).toMatchObject({ isTv: true, year: 2005, region: 'B', format: 'bluray' });
   });
 });

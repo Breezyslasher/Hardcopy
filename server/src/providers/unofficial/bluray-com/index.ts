@@ -1,5 +1,5 @@
 import type { MetadataProvider } from '../../types.js';
-import { getRelease, IMPLEMENTED, lookupBarcode } from './client.js';
+import { getRelease, isConfigured, lookupBarcode } from './client.js';
 import { toCandidate } from './map.js';
 
 export const blurayCom: MetadataProvider = {
@@ -7,16 +7,17 @@ export const blurayCom: MetadataProvider = {
   name: 'Blu-ray.com',
   mediaTypes: ['movie', 'tv'],
   unofficial: true,
-  note: IMPLEMENTED
-    ? 'Unofficial — may break. Uses your own Blu-ray.com account.'
-    : 'Unofficial — may break. Not available yet: waiting for the app traffic capture (see the provider README).',
-  isEnabled: (s) => IMPLEMENTED && s.blurayComEnabled === true,
+  note: 'Unofficial — may break. Needs the app signing key and your own risk; see the provider README.',
+  // Opt-in, and only usable once the signing key is set.
+  isEnabled: (s) => s.blurayComEnabled === true && typeof s.blurayComSecret === 'string' && s.blurayComSecret.length > 0,
 
   async lookupBarcode(ctx, code) {
+    if (!isConfigured(ctx)) return [];
     return (await lookupBarcode(ctx, code)).map(toCandidate);
   },
 
   async getById(ctx, id) {
+    if (!isConfigured(ctx)) return null;
     const r = await getRelease(ctx, id);
     return r ? toCandidate(r) : null;
   },

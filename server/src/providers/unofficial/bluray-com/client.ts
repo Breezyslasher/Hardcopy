@@ -1,26 +1,77 @@
 import { ProviderError } from '../../http.js';
 import type { ProviderContext } from '../../types.js';
+import { signedQuery } from './sign.js';
+import type { BlurayItem, BlurayProduct } from './types.js';
+import { mapProductDetail, releaseFromItem } from './map.js';
 import type { BlurayRelease } from './types.js';
 
-/**
- * Set to true once the endpoints in README.md are documented from captured
- * traffic and the functions below are implemented. Do not guess endpoints.
- */
-export const IMPLEMENTED = false;
+const API_BASE = 'https://m.blu-ray.com';
 
-export function requestOptions(ctx: ProviderContext) {
-  return { minIntervalMs: (ctx.settings.blurayComMinIntervalSeconds ?? 2) * 1000 };
+/** True once the user has supplied the app signing key. Without it, no request can be signed. */
+export function isConfigured(ctx: ProviderContext): boolean {
+  return typeof ctx.settings.blurayComSecret === 'string' && ctx.settings.blurayComSecret.length > 0;
 }
 
-const notCaptured = () =>
-  new ProviderError('bluray_com', 'not implemented: endpoints not yet captured and documented');
+function requireSecret(ctx: ProviderContext): string {
+  const secret = ctx.settings.blurayComSecret;
+  if (!secret) throw new ProviderError('bluray_com', 'no signing key configured');
+  return secret;
+}
+
+interface ApiResult {
+  error?: string;
+  message?: string;
+  ts?: string;
+  items?: unknown[];
+  [k: string]: unknown;
+}
+
+/**
+ * Signed GET against the app API. The server rejects a stale timestamp with
+ * error 23 and returns its own `ts`; we re-sign once with that and retry, the
+ * way the app does. Any other error is thrown so the scan falls through to the
+ * next provider.
+ */
+async function signedGet(ctx: ProviderContext, path: string, params: Record<string, string>): Promise<ApiResult> {
+  const secret = requireSecret(ctx);
+  const appVersion = ctx.settings.blurayComAppVersion ?? '2026.2.0';
+  const minIntervalMs = (ctx.settings.blurayComMinIntervalSeconds ?? 2) * 1000;
+
+  let timestamp: number | undefined;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const url = `${API_BASE}${path}?${signedQuery({ params, secret, appVersion, timestamp })}`;
+    // cacheTtl 0: each signed URL is unique (nonce + timestamp), so the HTTP
+    // cache would never hit. Repeat scans are served by the local barcode cache.
+    const body = await ctx.http.json<ApiResult>('bluray_com', url, { cacheTtl: 0, minIntervalMs });
+    if (body === null) return {};
+    if (body.error) {
+      const retryTs = Number(body.ts) || undefined;
+      if (body.error === '23' && attempt === 0 && retryTs) {
+        timestamp = retryTs;
+        continue;
+      }
+      throw new ProviderError('bluray_com', `api error ${body.error}${body.message ? `: ${body.message}` : ''}`);
+    }
+    return body;
+  }
+  throw new ProviderError('bluray_com', 'signing rejected after timestamp retry');
+}
 
 /** Barcode -> matching releases. */
-export async function lookupBarcode(_ctx: ProviderContext, _upc: string): Promise<BlurayRelease[]> {
-  throw notCaptured();
+export async function lookupBarcode(ctx: ProviderContext, upc: string): Promise<BlurayRelease[]> {
+  const body = await signedGet(ctx, '/api/querygtin.php', { gtin: upc, imgsz: '1' });
+  const items = Array.isArray(body.items) ? (body.items as BlurayItem[]) : [];
+  return items.map((item) => releaseFromItem(item, upc)).filter((r): r is BlurayRelease => r !== null);
 }
 
-/** Release id -> full release. */
-export async function getRelease(_ctx: ProviderContext, _id: string): Promise<BlurayRelease | null> {
-  throw notCaptured();
+/** "productid/categoryid" -> full release. */
+export async function getRelease(ctx: ProviderContext, id: string): Promise<BlurayRelease | null> {
+  const [productid, categoryid] = id.split('/');
+  if (!productid) return null;
+  const params: Record<string, string> = { productid, imgsz: '1' };
+  if (categoryid) params.categoryid = categoryid;
+  const body = await signedGet(ctx, '/api/products/get.php', params);
+  const product = (body.product ?? body) as BlurayProduct | undefined;
+  if (!product || (typeof product.title !== 'string' && typeof product.pid !== 'number')) return null;
+  return mapProductDetail(product);
 }

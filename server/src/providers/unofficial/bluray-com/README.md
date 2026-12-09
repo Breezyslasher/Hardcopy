@@ -8,16 +8,19 @@
 
 ## Status
 
-**Endpoints documented; client not implemented.** The endpoints and request
-format below were read from the My Movies app (version 2026.2.0) by static
-analysis of the APK the maintainer supplied. The client in `client.ts` is still
-a stub: every request must be signed with a secret built into the app, and that
-secret must not be committed (see "Request signing"). How to supply it is an
-open decision. Until then the provider stays disabled even when the setting is
-on, and movie scans use the UPC lookup -> title parser -> TMDB chain.
+**Implemented, off by default, and gated on the signing key.** `client.ts` signs
+and sends the barcode lookup and product-detail requests; `map.ts` turns the
+responses into editions. The endpoints, parameters and field names were read
+from the My Movies app (version 2026.2.0) by static analysis of the APK the
+maintainer supplied. The request-signing key is **not** in this repository: the
+provider is disabled until the key is entered in Settings (`blurayComSecret`).
+With no key, or on any error, movie scans fall through to UPC lookup -> title
+parser -> TMDB.
 
-Last verified: 2026-12-09, static analysis of app 2026.2.0 only. No request has
-been sent to Blu-ray.com yet, and response shapes are not documented.
+Last verified: 2026-12-09 by static analysis of app 2026.2.0 only. No live
+request has been sent to Blu-ray.com from Hardcopy, so the response shapes in
+`types.ts` are as read from the app's parser, not confirmed against live traffic.
+If the API rejects anonymous signed requests, see "Login" below.
 
 ## Capturing the app's traffic (done by the maintainer, locally)
 
@@ -89,13 +92,56 @@ app, not to the user. **It is deliberately not recorded here, in code, in
 fixtures or anywhere else in this repository**, per the rule against committing
 shared app secrets. Without it, requests cannot be signed.
 
-## Fields
+To use the provider, the operator supplies the key themselves in Settings
+(`blurayComSecret`), where it is stored only in their own database, exactly like
+an API key. Recover it from your own copy of the app (for example by reading the
+string the app signs with) — Hardcopy does not ship it. `blurayComAppVersion`
+(default `2026.2.0`) must match the app version the key belongs to, because the
+app version is hashed into the `an` parameter. The implementation of the signing
+is in `sign.ts`; `sign.test.ts` checks it against a throwaway key.
 
-`map.ts` expects a normalized `BlurayRelease` (see `types.ts`): title, year,
-format, edition name, Steelbook / Digibook / slipcover flags, region code,
-studio, release date, disc count, UPC, Blu-ray.com ID and URL, cover image,
-retailer exclusive, and an optional price. The client's job is to turn the raw
-responses into that shape.
+### Login
+
+Login (`/api2/userauth.php`) is **not implemented**. The lookup and detail
+endpoints are signed but sent anonymously (no `session`). The app sends a session
+only when signed in, so public catalog data should return without one; this has
+not been confirmed against live traffic. If the API turns out to require a
+session, add login here: `eph` = Base64(`SHA-256-hex(au + at)` + `MD5-hex(password)`),
+exchange it for a `session`, cache it, include it in later calls, and re-login on
+error codes 5/6/7. The user's own Blu-ray.com username and password already exist
+as settings (`blurayComUsername` / `blurayComPassword`) for that purpose.
+
+## Fields (as read from the app's own parser)
+
+Each `items[]` entry of `querygtin.php` carries (only mapped fields listed):
+
+| JSON field | Meaning | Maps to |
+|---|---|---|
+| `pid` / `ctid` | product id / category id | `sourceId` = `pid/ctid`; used for detail lookups |
+| `title`, `the` | sortable title and leading article | title (`the` + ` ` + `title`) |
+| `edition` | edition name, e.g. "Steelbook" | edition name |
+| `url` | Blu-ray.com page | link; format is read from the slug |
+| `coverurl0` | cover image URL | cover |
+| `year` | "YYYY" or "YYYY-YYYY" (TV range) | year (first) |
+| `studio` | studio / distributor | publisher |
+| `releasetimestamp` | Unix seconds | release date |
+| `numdiscs` | disc count | disc count |
+| `regions` | bitmask: 1=A, 2=B, 4=C | region ("A", "B", "A/B/C"...) |
+| `countrycode` | ISO country, e.g. "US" | details.country |
+| `ultrahd`, `3d` | format flags | 4K / 3D (else read from URL slug) |
+| `tv`, `tvseries` | TV flags | work type tv vs movie |
+| `slipcover`, `slipbox` | packaging | slipcover flag |
+
+Format is taken from the URL slug (`-4K-Blu-ray`, `-DVD`, `-3D`...) and overridden
+by the `ultrahd` / `3d` flags; the numeric media/category ids have no public
+lookup table. Steelbook / Digibook are detected from the edition text and, in the
+detail response, the `packaging.case` field. Product detail (`products/get.php`)
+adds `gtin`, `discs`, `releasedate` and `packaging`.
+
+**Pricing is not read.** The detail response carries third-party retailer prices
+(Amazon, Best Buy...). Those are not Blu-ray.com valuations, so Hardcopy does not
+turn them into price points; movie values come from the normal pricing sources or
+manual entry.
 
 ## Rules (from CLAUDE.md)
 

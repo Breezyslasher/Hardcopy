@@ -738,6 +738,8 @@ export interface paths {
                         blurayComUsername?: string | null;
                         blurayComPassword?: string | null;
                         blurayComMinIntervalSeconds?: number | null;
+                        blurayComSecret?: string | null;
+                        blurayComAppVersion?: string | null;
                     };
                 };
             };

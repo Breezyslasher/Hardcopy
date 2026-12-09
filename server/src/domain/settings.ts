@@ -41,6 +41,9 @@ export const SETTING_DEFS = {
   blurayComUsername: def({ schema: z.string().min(1), default: null, secret: true, env: 'BLURAY_COM_USERNAME', description: 'Blu-ray.com username or email (unofficial provider)' }),
   blurayComPassword: def({ schema: z.string().min(1), default: null, secret: true, env: 'BLURAY_COM_PASSWORD', description: 'Blu-ray.com password (unofficial provider)' }),
   blurayComMinIntervalSeconds: def({ schema: z.number().min(2).max(60), default: 2, env: 'BLURAY_COM_MIN_INTERVAL_SECONDS', description: 'Seconds between Blu-ray.com requests (2 minimum; can only be made slower)' }),
+  blurayComSecret: def({ schema: z.string().min(1), default: null, secret: true, env: 'BLURAY_COM_SECRET', description: 'Unofficial — may break. Blu-ray.com app request-signing key, required for lookups. Read from your own copy of the My Movies app; see the provider README. Not shipped with Hardcopy.' }),
+  blurayComAppVersion: def({ schema: z.string().min(1), default: '2026.2.0', env: 'BLURAY_COM_APP_VERSION', description: 'My Movies app version the signing key belongs to (part of the signature)' }),
+
 } as const;
 
 export type SettingKey = keyof typeof SETTING_DEFS;

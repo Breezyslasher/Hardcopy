@@ -196,8 +196,13 @@ function Unofficial({ s, admin }: { s: SettingsData; admin: boolean }) {
             Enabled
           </label>
         </div>
-        <SecretInput k="blurayComUsername" label="Blu-ray.com username" s={s} admin={admin} />
-        <SecretInput k="blurayComPassword" label="Blu-ray.com password" s={s} admin={admin} />
+        <SecretInput k="blurayComSecret" label="App signing key (required)" s={s} admin={admin} />
+        <p className="text-xs text-neutral-500">
+          Required. The My Movies app signs its requests with a key that is not shipped with Hardcopy. Supply it from your own copy of the app. Lookups stay off
+          until it is set. See the provider README.
+        </p>
+        <SecretInput k="blurayComUsername" label="Blu-ray.com username (optional)" s={s} admin={admin} />
+        <SecretInput k="blurayComPassword" label="Blu-ray.com password (optional)" s={s} admin={admin} />
         {admin && (
           <form
             className="flex items-end gap-2"
