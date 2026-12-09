@@ -18,6 +18,17 @@ function requireSecret(ctx: ProviderContext): string {
   return secret;
 }
 
+/**
+ * Headers as the app sends them: its User-Agent ("My Movies/<version> Android <release> (<sdk>)")
+ * and the default Accept of Java's HttpURLConnection, rather than Hardcopy's own.
+ */
+export function appHeaders(appVersion: string): Record<string, string> {
+  return {
+    'User-Agent': `My Movies/${appVersion} Android 14 (34)`,
+    Accept: 'text/html, image/gif, image/jpeg, *; q=.2, */*; q=.2',
+  };
+}
+
 interface ApiResult {
   error?: string;
   message?: string;
@@ -42,7 +53,7 @@ async function signedGet(ctx: ProviderContext, path: string, params: Record<stri
     const url = `${API_BASE}${path}?${signedQuery({ params, secret, appVersion, timestamp })}`;
     // cacheTtl 0: each signed URL is unique (nonce + timestamp), so the HTTP
     // cache would never hit. Repeat scans are served by the local barcode cache.
-    const body = await ctx.http.json<ApiResult>('bluray_com', url, { cacheTtl: 0, minIntervalMs });
+    const body = await ctx.http.json<ApiResult>('bluray_com', url, { cacheTtl: 0, minIntervalMs, headers: appHeaders(appVersion) });
     if (body === null) return {};
     if (body.error) {
       const retryTs = Number(body.ts) || undefined;
@@ -50,7 +61,13 @@ async function signedGet(ctx: ProviderContext, path: string, params: Record<stri
         timestamp = retryTs;
         continue;
       }
-      throw new ProviderError('bluray_com', `api error ${body.error}${body.message ? `: ${body.message}` : ''}`);
+      // The app shows most codes as a bare "Connection error (code N)", so keep the whole
+      // (short) error body in the log: it is the only clue to what the server objected to.
+      const extra = JSON.stringify(Object.fromEntries(Object.entries(body).filter(([k]) => k !== 'error' && k !== 'message' && k !== 'session'))).slice(0, 300);
+      throw new ProviderError(
+        'bluray_com',
+        `api error ${body.error}${body.message ? `: ${body.message}` : ''}${extra !== '{}' ? ` ${extra}` : ''}`,
+      );
     }
     return body;
   }

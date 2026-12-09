@@ -79,11 +79,25 @@ like every other call.
 
 ### Errors
 
-A JSON body with an `error` field is a failure. The app treats codes 5, 6 and 7
-as a stale session: it logs in again and retries. Code 23 means the timestamp is
+A JSON body with an `error` field is a failure, usually with HTTP 200. The app
+treats codes 5, 6 and 7 as a stale session: it logs in again and retries. Code 23 means the timestamp is
 out of range: the response carries the server's `ts`, and the app re-signs with
 that timestamp and retries, up to 10 times. A response that is not JSON maps
-HTTP 400 / 403 / 500 / 503 to generic errors.
+HTTP 400 / 403 / 500 / 503 to codes 8 / 3 / 2 / 18.
+
+Messages the app shows per code (from its error table): 4 incorrect username or
+password, 5 no session, 6 session expired, 10 no such product in collection,
+11 no such collection category, 12 no such product, 14 user not allowed access,
+15 try again later, 16 not released yet, 18 closed for maintenance, 19 app
+version no longer supported. Codes 2, 3, 7, 8, 9, 17 and 23 are shown only as
+"Connection error (code N)". Code 8 is also what the app uses for HTTP 400, so
+it most likely means the server rejected the request itself.
+
+### Headers
+
+The app sends `User-Agent: My Movies/<version> Android <release> (<sdk>)` and
+Java's default `Accept`. Hardcopy sends the same shape (`client.ts`,
+`appHeaders`) for these requests instead of its own User-Agent.
 
 ### Request signing
 
