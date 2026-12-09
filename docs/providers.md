@@ -31,7 +31,9 @@ Not yet implemented: Hardcover, AniList / MangaDex, Comic Vine, PriceCharting
    immediately with no network calls.
 2. By type, stopping at the first source that answers:
    - ISBN (978/979 or a valid ISBN-10), type book / manga / comic or none:
-     Open Library -> Google Books. Confidence 0.95.
+     Open Library -> Google Books, or Google Books -> Open Library when a
+     Google Books API key is set. The second source is only asked when the
+     first has nothing or no cover. Confidence 0.95.
    - Music: Discogs -> MusicBrainz. One result 0.9 / 0.85; several pressings
      sharing a barcode come back as a pick list at 0.7 / 0.65. Discogs
      pressings are ordered with the user's region first (the region of the

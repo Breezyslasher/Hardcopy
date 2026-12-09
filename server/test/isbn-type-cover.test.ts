@@ -204,3 +204,43 @@ describe('splitting volumes filed under one title', () => {
     expect((await c.req('POST', `/works/${movie.id}/split-volumes`)).statusCode).toBe(400);
   });
 });
+
+describe('ISBN source order with a Google Books key', () => {
+  async function scanWithKey(routes: Route[]) {
+    const fake = fakeFetch(routes);
+    calls = fake.calls;
+    c = await makeClient({ fetch: fake.fetch });
+    expect((await c.req('PATCH', '/settings', { googleBooksApiKey: 'fake-key' })).statusCode).toBe(200);
+    const res = await c.req('GET', `/barcode/${ISBN}`);
+    expect(res.statusCode, res.body).toBe(200);
+    return res.json();
+  }
+
+  it('asks Google Books first and skips Open Library when Google has a cover', async () => {
+    const r = await scanWithKey([
+      { match: ['googleapis.com/books'], body: gbBody({ title: 'Test Manga', subtitle: 'Vol. 1', publisher: 'VIZ Media', imageLinks: { thumbnail: 'https://books.google.com/v1.jpg' } }) },
+      { match: ['openlibrary.org/api/books'], body: olBody({ title: 'Test Manga', subtitle: 'Vol. 1', covers: [7] }) },
+    ]);
+    expect(r.matches[0].source).toBe('googlebooks');
+    expect(r.matches[0].candidate.work.coverUrl).toBe('https://books.google.com/v1.jpg');
+    expect(calls.find((x) => x.url.includes('googleapis'))!.url).toContain('key=fake-key');
+    expect(calls.some((x) => x.url.includes('openlibrary'))).toBe(false);
+  });
+
+  it('falls back to Open Library when Google Books has nothing', async () => {
+    const r = await scanWithKey([
+      { match: ['googleapis.com/books'], body: { totalItems: 0 } },
+      { match: ['openlibrary.org/api/books'], body: olBody({ title: 'Test Novel', covers: [9] }) },
+    ]);
+    expect(r.matches[0].source).toBe('openlibrary');
+  });
+
+  it('borrows the Open Library cover when Google Books has none', async () => {
+    const r = await scanWithKey([
+      { match: ['googleapis.com/books'], body: gbBody({ title: 'Test Novel' }) },
+      { match: ['openlibrary.org/api/books'], body: olBody({ title: 'Test Novel', covers: [9] }) },
+    ]);
+    expect(r.matches[0].source).toBe('googlebooks');
+    expect(r.matches[0].candidate.work.coverUrl).toBe('https://covers.openlibrary.org/b/id/9-L.jpg');
+  });
+});
