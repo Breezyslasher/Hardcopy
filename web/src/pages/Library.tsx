@@ -5,7 +5,7 @@ import { api, type MediaType, unwrap } from '../api/client';
 import { CopyGrid, CopyList } from '../components/CopyGrid';
 import { Button, Input, PageHeader, Select, Spinner } from '../components/ui';
 import { useCollections } from '../lib/collections';
-import { COMPLETENESS, MEDIA_TYPES, formatLabel } from '../lib/labels';
+import { COMPLETENESS, MEDIA_TYPES, formatLabel, money } from '../lib/labels';
 import { useEnums } from '../lib/useEnums';
 
 const SORTS = [
@@ -14,6 +14,7 @@ const SORTS = [
   ['year', 'Year'],
   ['purchaseDate', 'Purchase date'],
   ['purchasePrice', 'Purchase price'],
+  ['value', 'Value'],
 ] as const;
 type Sort = (typeof SORTS)[number][0];
 
@@ -29,7 +30,7 @@ export function LibraryPage() {
   const collectionId = params.get('collection') ? Number(params.get('collection')) : undefined;
   const completeness = params.get('completeness') ?? undefined;
   const sort = (params.get('sort') as Sort | null) ?? 'title';
-  const order = (params.get('order') as 'asc' | 'desc' | null) ?? (sort === 'createdAt' ? 'desc' : 'asc');
+  const order = (params.get('order') as 'asc' | 'desc' | null) ?? (sort === 'createdAt' || sort === 'value' ? 'desc' : 'asc');
 
   const setParam = (k: string, v: string | undefined) => {
     const next = new URLSearchParams(params);
@@ -72,6 +73,8 @@ export function LibraryPage() {
   });
   const items = query.data?.pages.flatMap((p) => p.items) ?? [];
   const total = query.data?.pages[0]?.total;
+  const valueTotals = query.data?.pages[0]?.valueTotals ?? [];
+  const valued = valueTotals.reduce((n, t) => n + t.count, 0);
   // With a type chosen, its formats; otherwise every format, grouped by type
   // (each format listed once, under the first type that uses it).
   const formatGroups = (() => {
@@ -169,6 +172,20 @@ export function LibraryPage() {
           ])}
         </Select>
       </div>
+
+      {total !== undefined && total > 0 && (
+        <p className="text-sm text-neutral-400">
+          {valueTotals.length ? (
+            <>
+              <span className="font-semibold text-neutral-100">{valueTotals.map((t) => money(t.valueCents, t.currency)).join(' + ')}</span>
+              {' · '}
+              {valued === total ? `all ${total} items valued` : `${valued} of ${total} items valued`}
+            </>
+          ) : (
+            'No values recorded for these items yet'
+          )}
+        </p>
+      )}
 
       {query.isPending ? (
         <Spinner />

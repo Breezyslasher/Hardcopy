@@ -71,7 +71,20 @@ const SORTS = {
   purchaseDate: copies.purchaseDate,
   purchasePrice: copies.purchasePriceCents,
   year: works.year,
+  // Current value: the copy's latest price point, else its edition's. Sorted specially below.
+  value: sql<number | null>`COALESCE(
+    (SELECT value_cents FROM price_points WHERE copy_id = ${copies.id} ORDER BY recorded_at DESC, id DESC LIMIT 1),
+    (SELECT value_cents FROM price_points WHERE edition_id = ${copies.editionId} AND copy_id IS NULL ORDER BY recorded_at DESC, id DESC LIMIT 1)
+  )`,
 } as const;
+
+const ValueTotal = z
+  .object({
+    currency: z.string(),
+    valueCents: z.number().int(),
+    count: z.number().int().describe('Copies with a value in this currency'),
+  })
+  .meta({ id: 'ValueTotal' });
 
 type CopyRow = { copy: typeof copies.$inferSelect; edition: typeof editions.$inferSelect; work: typeof works.$inferSelect };
 
@@ -150,7 +163,13 @@ export const copyRoutes: FastifyPluginAsyncZod = async (app) => {
           storageLocation: z.string().optional(),
           q: z.string().trim().min(1).optional().describe('Title, edition name, barcode or notes contains'),
         }),
-        response: { 200: paginated(Copy) },
+        response: {
+          200: paginated(Copy).extend({
+            valueTotals: z
+              .array(ValueTotal)
+              .describe('Sum of current values over every copy matching the filters (all pages), per currency'),
+          }),
+        },
       },
     },
     async (request) => {
@@ -191,7 +210,12 @@ export const copyRoutes: FastifyPluginAsyncZod = async (app) => {
       const dir = qy.order === 'desc' ? desc : asc;
       const rows = selectCopies(db)
         .where(cond)
-        .orderBy(dir(SORTS[qy.sort]), asc(copies.id))
+        // Copies without a value sort last in either direction.
+        .orderBy(
+          ...(qy.sort === 'value' ? [sql`${SORTS.value} IS NULL`] : []),
+          dir(SORTS[qy.sort]),
+          asc(copies.id),
+        )
         .limit(qy.pageSize)
         .offset((qy.page - 1) * qy.pageSize)
         .all();
@@ -203,7 +227,24 @@ export const copyRoutes: FastifyPluginAsyncZod = async (app) => {
           .innerJoin(works, eq(works.id, editions.workId))
           .where(cond)
           .get()?.n ?? 0;
-      return { items: hydrate(db, rows), total, page: qy.page, pageSize: qy.pageSize };
+      const matching = new Set(
+        db
+          .select({ id: copies.id })
+          .from(copies)
+          .innerJoin(editions, eq(editions.id, copies.editionId))
+          .innerJoin(works, eq(works.id, editions.workId))
+          .where(cond)
+          .all()
+          .map((r) => r.id),
+      );
+      const sums = new Map<string, { valueCents: number; count: number }>();
+      for (const [id, v] of currentValues(db)) {
+        if (!matching.has(id)) continue;
+        const t = sums.get(v.currency) ?? { valueCents: 0, count: 0 };
+        sums.set(v.currency, { valueCents: t.valueCents + v.valueCents, count: t.count + 1 });
+      }
+      const valueTotals = [...sums].map(([currency, t]) => ({ currency, ...t })).sort((a, b) => b.count - a.count);
+      return { items: hydrate(db, rows), total, page: qy.page, pageSize: qy.pageSize, valueTotals };
     },
   );
 

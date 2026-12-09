@@ -1339,7 +1339,7 @@ export interface paths {
                     page?: number;
                     pageSize?: number;
                     order?: "asc" | "desc";
-                    sort?: "title" | "createdAt" | "updatedAt" | "purchaseDate" | "purchasePrice" | "year";
+                    sort?: "title" | "createdAt" | "updatedAt" | "purchaseDate" | "purchasePrice" | "year" | "value";
                     type?: ("movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "other")[];
                     format?: string[];
                     editionId?: number;
@@ -1370,6 +1370,8 @@ export interface paths {
                             total: number;
                             page: number;
                             pageSize: number;
+                            /** @description Sum of current values over every copy matching the filters (all pages), per currency */
+                            valueTotals: components["schemas"]["ValueTotal"][];
                         };
                     };
                 };
@@ -2913,6 +2915,12 @@ export interface components {
             /** @description ISO-8601 timestamp (UTC) */
             updatedAt: string;
         };
+        ValueTotalInput: {
+            currency: string;
+            valueCents: number;
+            /** @description Copies with a value in this currency */
+            count: number;
+        };
         SettingsInput: {
             /** @description Non-secret settings and their effective values */
             values: {
@@ -3214,6 +3222,12 @@ export interface components {
             createdAt: string;
             /** @description ISO-8601 timestamp (UTC) */
             updatedAt: string;
+        };
+        ValueTotal: {
+            currency: string;
+            valueCents: number;
+            /** @description Copies with a value in this currency */
+            count: number;
         };
         Settings: {
             /** @description Non-secret settings and their effective values */

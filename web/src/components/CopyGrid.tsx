@@ -1,6 +1,6 @@
 import { Link } from 'react-router';
 import type { Copy } from '../api/client';
-import { completenessLabel, conditionLabel, formatLabel } from '../lib/labels';
+import { completenessLabel, conditionLabel, formatLabel, money } from '../lib/labels';
 import { Badge, Cover } from './ui';
 
 export function CopyGrid({ copies }: { copies: Copy[] }) {
@@ -14,7 +14,10 @@ export function CopyGrid({ copies }: { copies: Copy[] }) {
               <Cover src={c.edition.coverUrl ?? c.work.coverUrl} alt={c.work.title} type={c.work.type} className="w-full" />
             </div>
             <div className="truncate text-sm font-medium">{c.work.title}</div>
-            <div className="truncate text-xs text-neutral-500">{[formatLabel(c.edition.format), c.edition.editionName].filter(Boolean).join(' · ')}</div>
+            <div className="flex gap-1 text-xs text-neutral-500">
+              <span className="min-w-0 flex-1 truncate">{[formatLabel(c.edition.format), c.edition.editionName].filter(Boolean).join(' · ')}</span>
+              {c.currentValue && <span className="shrink-0 font-medium text-neutral-300">{money(c.currentValue.valueCents, c.currentValue.currency)}</span>}
+            </div>
           </Link>
         </li>
       ))}
@@ -41,6 +44,9 @@ export function CopyList({ copies }: { copies: Copy[] }) {
               {c.completeness && <Badge>{completenessLabel(c.completeness)}</Badge>}
               {c.conditionMedia && <Badge>{conditionLabel(c.conditionMedia)}</Badge>}
             </div>
+            {c.currentValue && (
+              <div className="shrink-0 text-right font-medium">{money(c.currentValue.valueCents, c.currentValue.currency)}</div>
+            )}
           </Link>
         </li>
       ))}
