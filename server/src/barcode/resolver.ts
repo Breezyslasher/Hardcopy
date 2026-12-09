@@ -176,9 +176,13 @@ async function isbnChain(run: Run, isbn: string, type: MediaType | undefined) {
   // without a key its shared quota often refuses requests: it goes first only
   // when a key is set.
   const order = run.deps.ctx.settings.googleBooksApiKey ? [googlebooks, openlibrary] : [openlibrary, googlebooks];
+  // "Comics & Graphic Novels" covers manga too, and a result can lack the publisher that
+  // tells them apart, so without a chosen type a "comic" answer is checked against the
+  // other source. Manga beats comic, comic beats book.
+  const rank = { book: 0, comic: 1, manga: 2 } as Record<string, number>;
   for (const p of order) {
     if (!run.enabled(p)) continue;
-    if (hits[0] && coverOf(hits[0].c)) break;
+    if (hits[0] && coverOf(hits[0].c) && (type || hits[0].c.work.type !== 'comic')) break;
     const found = await run.try(p.id, () => p.lookupBarcode!(run.deps.ctx, isbn, { type }), []);
     if (found[0]) hits.push({ p, c: found[0] });
   }
@@ -186,7 +190,7 @@ async function isbnChain(run: Run, isbn: string, type: MediaType | undefined) {
   if (!first) return;
   let candidate = first.c;
   const other = hits[1]?.c;
-  if (other && !type && candidate.work.type === 'book' && other.work.type !== 'book') {
+  if (other && !type && (rank[other.work.type] ?? 0) > (rank[candidate.work.type] ?? 0)) {
     // Same lookup again with the other source's type (served from cache).
     const again = await run.try(first.p.id, () => first.p.lookupBarcode!(run.deps.ctx, isbn, { type: other.work.type }), []);
     if (again[0]) candidate = again[0];

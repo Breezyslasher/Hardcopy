@@ -1,4 +1,4 @@
-import { bookType, guessBookType, isbnDetails } from './books-common.js';
+import { bookFormat, bookType, guessBookType, isbnDetails } from './books-common.js';
 import type { Candidate, MetadataProvider, ProviderContext, SearchOptions } from './types.js';
 import { compact, ids as idMap, isoDate, yearOf } from './types.js';
 
@@ -60,6 +60,8 @@ function toCandidate(v: Volume, opts: SearchOptions, barcode?: string): Candidat
       metadata: i.description ? { description: i.description } : null,
     },
     edition: compact({
+      // Google gives no binding; manga volumes default to tankobon, others are left to the user.
+      format: bookFormat(type, null),
       barcode: barcode ?? ids.ISBN_13 ?? null,
       publisher: i.publisher ?? null,
       releaseDate: isoDate(i.publishedDate),
