@@ -18,6 +18,7 @@ import {
   Timestamp,
 } from '../lib/schemas.js';
 import { Edition } from './editions.js';
+import { currentValues, PricePoint } from '../domain/values.js';
 import { toWork, Work } from './works.js';
 
 export const CopyFields = z.object({
@@ -55,6 +56,7 @@ export const Copy = z
     notes: z.string().nullable(),
     tags: z.array(z.string()),
     collectionIds: z.array(z.number().int()),
+    currentValue: PricePoint.nullable().describe('Latest value for this copy, or else for its edition'),
     edition: Edition,
     work: Work,
     createdAt: Timestamp,
@@ -80,12 +82,14 @@ function hydrate(db: Db, rows: CopyRow[]) {
     : [];
   const byCopy = new Map<number, number[]>();
   for (const m of memberships) byCopy.set(m.copyId, [...(byCopy.get(m.copyId) ?? []), m.collectionId]);
+  const values = currentValues(db, ids);
   return rows.map(({ copy, edition, work }) => ({
     ...copy,
     conditionMedia: copy.conditionMedia as z.infer<typeof Condition> | null,
     conditionPackaging: copy.conditionPackaging as z.infer<typeof Condition> | null,
     completeness: copy.completeness as z.infer<typeof Completeness> | null,
     collectionIds: (byCopy.get(copy.id) ?? []).sort((a, b) => a - b),
+    currentValue: values.get(copy.id) ?? null,
     edition,
     work: toWork(work),
   }));

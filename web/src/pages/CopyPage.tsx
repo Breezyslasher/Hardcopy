@@ -6,6 +6,7 @@ import { type CopyState, FullCopyFields, copyBody } from '../components/CopyFiel
 import { Badge, Button, Card, Cover, ErrorText, Field, Input, Select, Spinner, useToast } from '../components/ui';
 import { completenessLabel, conditionLabel, formatLabel, money, typeLabel } from '../lib/labels';
 import { useCollections } from '../lib/collections';
+import { ValueCard } from '../components/ValueCard';
 import { useEnums } from '../lib/useEnums';
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
@@ -265,6 +266,8 @@ export function CopyPage() {
           )}
         </Card>
       </div>
+
+      <ValueCard copy={c} />
 
       {tracks.length > 0 && (
         <Card>

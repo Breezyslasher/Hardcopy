@@ -2246,6 +2246,349 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/copies/{id}/values": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Value history of a copy (copy-level and edition-level values) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValueHistory"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Record a manual value for a copy */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        valueCents: number;
+                        /** @description Defaults to the currency setting */
+                        currency?: string;
+                        conditionBasis?: ("mint" | "near_mint" | "very_good_plus" | "very_good" | "good_plus" | "good" | "fair" | "poor") | null;
+                        /** @description When the value applied; defaults to now */
+                        recordedAt?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PricePoint"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/editions/{id}/values": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Edition-level value history (applies to every copy without its own value) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValueHistory"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Record a manual value for an edition */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        valueCents: number;
+                        /** @description Defaults to the currency setting */
+                        currency?: string;
+                        conditionBasis?: ("mint" | "near_mint" | "very_good_plus" | "very_good" | "good_plus" | "good" | "fair" | "poor") | null;
+                        /** @description When the value applied; defaults to now */
+                        recordedAt?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PricePoint"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/values/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a manual value entered by mistake. Values from other sources are history and cannot be deleted. */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stats/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Collection totals: counts, current value and purchase totals */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValueSummary"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/export/json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Full lossless export of the catalog as JSON
+         * @description Works, editions, copies, collections, value history, wishlist and the local barcode cache. Users, API tokens and settings (which hold API keys) are not included.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["JsonExport"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/export/csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Flat CSV export: one row per copy, with its edition, work and current value */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description CSV with a header row */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/csv": string;
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2320,6 +2663,18 @@ export interface components {
             /** @description ISO-8601 timestamp (UTC) */
             updatedAt: string;
         };
+        PricePointInput: {
+            id: number;
+            copyId: number | null;
+            editionId: number | null;
+            /** @description manual, ebay, discogs, pricecharting, bluray_com… */
+            source: string;
+            valueCents: number;
+            currency: string;
+            /** @description Condition the value assumes, when known */
+            conditionBasis: string | null;
+            recordedAt: string;
+        };
         WorkInput: {
             id: number;
             /** @enum {string} */
@@ -2355,6 +2710,8 @@ export interface components {
             notes: string | null;
             tags: string[];
             collectionIds: number[];
+            /** @description Latest value for this copy, or else for its edition */
+            currentValue: components["schemas"]["PricePointInput"] | null;
             edition: components["schemas"]["EditionInput"];
             work: components["schemas"]["WorkInput"];
             /** @description ISO-8601 timestamp (UTC) */
@@ -2465,6 +2822,66 @@ export interface components {
             note: string | null;
             capabilities: ("search" | "barcode" | "getById")[];
         };
+        ValueHistoryInput: {
+            current: components["schemas"]["PricePointInput"] | null;
+            /** @description Newest first; includes edition-level values */
+            history: components["schemas"]["PricePointInput"][];
+        };
+        ValueSummaryInput: {
+            /** @description The currency setting */
+            currency: string;
+            copies: number;
+            works: number;
+            /** @description Copies with a current value */
+            valuedCopies: number;
+            /** @description Current value summed per currency */
+            totals: {
+                currency: string;
+                valueCents: number;
+                copies: number;
+            }[];
+            purchaseTotals: {
+                currency: string;
+                cents: number;
+                copies: number;
+            }[];
+            byType: {
+                type: string;
+                copies: number;
+                /** @description Current value in the default currency */
+                valueCents: number;
+            }[];
+        };
+        JsonExportInput: {
+            /** @constant */
+            format: "hardcopy-export";
+            version: number;
+            exportedAt: string;
+            works: {
+                [key: string]: unknown;
+            }[];
+            editions: {
+                [key: string]: unknown;
+            }[];
+            copies: {
+                [key: string]: unknown;
+            }[];
+            collections: {
+                [key: string]: unknown;
+            }[];
+            collectionCopies: {
+                [key: string]: unknown;
+            }[];
+            pricePoints: {
+                [key: string]: unknown;
+            }[];
+            wishlistItems: {
+                [key: string]: unknown;
+            }[];
+            barcodeMatches: {
+                [key: string]: unknown;
+            }[];
+        };
         Error: {
             /** @description Machine-readable error code */
             error: string;
@@ -2535,6 +2952,18 @@ export interface components {
             /** @description ISO-8601 timestamp (UTC) */
             updatedAt: string;
         };
+        PricePoint: {
+            id: number;
+            copyId: number | null;
+            editionId: number | null;
+            /** @description manual, ebay, discogs, pricecharting, bluray_com… */
+            source: string;
+            valueCents: number;
+            currency: string;
+            /** @description Condition the value assumes, when known */
+            conditionBasis: string | null;
+            recordedAt: string;
+        };
         Work: {
             id: number;
             /** @enum {string} */
@@ -2570,6 +2999,8 @@ export interface components {
             notes: string | null;
             tags: string[];
             collectionIds: number[];
+            /** @description Latest value for this copy, or else for its edition */
+            currentValue: components["schemas"]["PricePoint"] | null;
             edition: components["schemas"]["Edition"];
             work: components["schemas"]["Work"];
             /** @description ISO-8601 timestamp (UTC) */
@@ -2679,6 +3110,66 @@ export interface components {
             unofficial: boolean;
             note: string | null;
             capabilities: ("search" | "barcode" | "getById")[];
+        };
+        ValueHistory: {
+            current: components["schemas"]["PricePoint"] | null;
+            /** @description Newest first; includes edition-level values */
+            history: components["schemas"]["PricePoint"][];
+        };
+        ValueSummary: {
+            /** @description The currency setting */
+            currency: string;
+            copies: number;
+            works: number;
+            /** @description Copies with a current value */
+            valuedCopies: number;
+            /** @description Current value summed per currency */
+            totals: {
+                currency: string;
+                valueCents: number;
+                copies: number;
+            }[];
+            purchaseTotals: {
+                currency: string;
+                cents: number;
+                copies: number;
+            }[];
+            byType: {
+                type: string;
+                copies: number;
+                /** @description Current value in the default currency */
+                valueCents: number;
+            }[];
+        };
+        JsonExport: {
+            /** @constant */
+            format: "hardcopy-export";
+            version: number;
+            exportedAt: string;
+            works: {
+                [key: string]: unknown;
+            }[];
+            editions: {
+                [key: string]: unknown;
+            }[];
+            copies: {
+                [key: string]: unknown;
+            }[];
+            collections: {
+                [key: string]: unknown;
+            }[];
+            collectionCopies: {
+                [key: string]: unknown;
+            }[];
+            pricePoints: {
+                [key: string]: unknown;
+            }[];
+            wishlistItems: {
+                [key: string]: unknown;
+            }[];
+            barcodeMatches: {
+                [key: string]: unknown;
+            }[];
         };
     };
     responses: never;

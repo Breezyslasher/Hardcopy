@@ -15,6 +15,7 @@ export type BarcodeResolution = Schemas['BarcodeResolution'];
 export type ApiToken = Schemas['ApiToken'];
 export type User = Schemas['User'];
 export type MediaType = Work['type'];
+export type PricePoint = Schemas['PricePoint'];
 
 export class ApiError extends Error {
   constructor(

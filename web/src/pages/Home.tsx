@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { api, unwrap } from '../api/client';
 import { CopyGrid } from '../components/CopyGrid';
 import { Button, Card, Spinner } from '../components/ui';
-import { MEDIA_TYPES } from '../lib/labels';
+import { MEDIA_TYPES, money } from '../lib/labels';
 
 export function HomePage() {
   const recent = useQuery({
@@ -23,6 +23,14 @@ export function HomePage() {
     },
   });
 
+  const stats = useQuery({
+    queryKey: ['stats', 'summary'],
+    queryFn: () => unwrap(api.GET('/api/v1/stats/summary')),
+  });
+  const s = stats.data;
+  const main = s?.totals.find((t) => t.currency === s.currency);
+  const paid = s?.purchaseTotals.find((t) => t.currency === s.currency);
+
   return (
     <div className="space-y-6">
       <Link to="/scan" className="block">
@@ -35,6 +43,22 @@ export function HomePage() {
       </Link>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {s && s.valuedCopies > 0 && (
+          <Card className="col-span-2">
+            <div className="text-3xl font-semibold">{money(main?.valueCents ?? 0, s.currency)}</div>
+            <div className="text-sm text-neutral-400">
+              collection value · {s.valuedCopies} of {s.copies} valued
+              {paid && ` · paid ${money(paid.cents, s.currency)}`}
+            </div>
+            {s.totals
+              .filter((t) => t.currency !== s.currency)
+              .map((t) => (
+                <div key={t.currency} className="text-sm text-neutral-400">
+                  + {money(t.valueCents, t.currency)} ({t.copies} in {t.currency})
+                </div>
+              ))}
+          </Card>
+        )}
         <Card>
           <div className="text-3xl font-semibold">{recent.data?.total ?? '–'}</div>
           <div className="text-sm text-neutral-400">items owned</div>

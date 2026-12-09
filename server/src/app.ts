@@ -27,6 +27,8 @@ import { workRoutes } from './routes/works.js';
 import { barcodeRoutes } from './routes/barcode.js';
 import { catalogRoutes } from './routes/catalog.js';
 import { lookupRoutes } from './routes/lookup.js';
+import { valueRoutes } from './routes/values.js';
+import { exportRoutes } from './routes/export.js';
 import { type FetchLike, HttpClient } from './providers/http.js';
 
 export interface AppOptions {
@@ -145,6 +147,8 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
       await typed.register(lookupRoutes);
       await typed.register(barcodeRoutes);
       await typed.register(catalogRoutes);
+      await typed.register(valueRoutes);
+      await typed.register(exportRoutes);
       api.setNotFoundHandler((request, reply) =>
         reply.code(404).send({ error: 'not_found', message: `No route ${request.method} ${request.url}` }),
       );

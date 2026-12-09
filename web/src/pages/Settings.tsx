@@ -16,6 +16,25 @@ function Section({ title, children, description }: { title: string; description?
   );
 }
 
+function ExportSection() {
+  const link = 'inline-flex items-center rounded-lg border border-neutral-700 px-4 py-2 text-sm font-medium hover:border-neutral-500';
+  return (
+    <Section
+      title="Export"
+      description="JSON is a full, lossless backup: works, editions, copies, shelves, value history and your confirmed barcodes. CSV is one row per copy for spreadsheets. API keys, users and tokens are never included."
+    >
+      <div className="flex flex-wrap gap-2">
+        <a className={link} href="/api/v1/export/json" download>
+          Download JSON
+        </a>
+        <a className={link} href="/api/v1/export/csv" download>
+          Download CSV
+        </a>
+      </div>
+    </Section>
+  );
+}
+
 type SettingsData = Awaited<ReturnType<typeof loadSettings>>;
 const loadSettings = () => unwrap(api.GET('/api/v1/settings'));
 
@@ -378,6 +397,7 @@ export function SettingsPage() {
       <GeneralSettings s={s.data} admin={me.isAdmin} />
       <MetadataKeys s={s.data} admin={me.isAdmin} />
       <Unofficial s={s.data} admin={me.isAdmin} />
+      <ExportSection />
       <Tokens />
       {me.isAdmin && <Users />}
       <Account />

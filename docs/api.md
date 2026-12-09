@@ -71,3 +71,30 @@ Other endpoints: `GET /lookup/providers`, `GET /lookup/search?q=&type=`,
 to link a barcode to an existing edition, and
 `DELETE /barcode/{code}/editions/{editionId}` to forget a match.
 See [providers.md](providers.md) for the resolution chain.
+
+## Values
+
+Values are stored as an append-only history of price points (`source`,
+`valueCents`, `currency`, optional `conditionBasis`, `recordedAt`).
+
+- `POST /copies/{id}/values` records a manual value for one copy;
+  `POST /editions/{id}/values` records one for every copy of an edition.
+  `currency` defaults to the currency setting and `recordedAt` to now.
+- A copy's `currentValue` is its newest own price point, or else the newest
+  edition-level one. `GET /copies/{id}/values` returns `current` and the full
+  `history` (copy and edition points, newest first).
+- `DELETE /values/{id}` deletes a manual value. Values from automatic sources
+  cannot be deleted.
+- `GET /stats/summary` returns copy and work counts, total value and total paid
+  per currency, and copies and value by media type.
+
+## Export
+
+- `GET /export/json` is a lossless backup: works, editions, copies, collections,
+  price history, wishlist and the local barcode cache. Users, API tokens and
+  settings (which hold API keys) are never included.
+- `GET /export/csv` is one row per copy with its work, edition, collections,
+  tags and current value. Cells that start with `=`, `+`, `-` or `@` are
+  prefixed with `'` so spreadsheets do not run them as formulas.
+
+Both are sent as file downloads (`Content-Disposition: attachment`).
