@@ -248,6 +248,37 @@ describe('blu-ray.com provider', () => {
     });
   });
 
+  it('files a season set as TV and reads DVD from the category', async () => {
+    await start(
+      [
+        {
+          match: ['querygtin.php'],
+          body: {
+            result: 'querygtin',
+            version: '0.1',
+            items: [{ categoryid: '21', pid: '7700', gpid: '7701', title: 'Test Show: The Complete First Season', studio: 'Fake Studios', countrycode: 'US', year: '2009' }],
+          },
+        },
+      ],
+      { blurayComEnabled: true, blurayComSecret: SECRET },
+    );
+    const r = (await c.req('GET', '/barcode/085391163926')).json();
+    expect(r.errors).toEqual([]);
+    const m = r.matches[0];
+    expect(m.candidate).toMatchObject({
+      work: { type: 'tv', title: 'Test Show', year: 2009 },
+      edition: { format: 'dvd', editionName: 'The Complete First Season', details: { seasons: [1], country: 'US' } },
+    });
+    const saved = await c.req('POST', '/catalog/add', {
+      work: m.candidate.work,
+      edition: m.candidate.edition,
+      barcode: r.barcode,
+      source: m.source,
+      copy: {},
+    });
+    expect(saved.statusCode, saved.body).toBe(201);
+  });
+
   it('says in the error that the failing lookup was signed in', async () => {
     const json = (b: unknown) => new Response(JSON.stringify(b), { status: 200, headers: { 'content-type': 'application/json' } });
     const fetch = async (url: string) => {
