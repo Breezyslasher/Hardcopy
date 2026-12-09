@@ -50,7 +50,7 @@ describe('blu-ray.com provider', () => {
     });
     await c.req('GET', '/barcode/085391163926?type=movie');
     const call = calls.find((x) => x.url.includes('querygtin.php'))!;
-    expect(call.url).toContain('gtin=085391163926');
+    expect(call.url).toContain('gtin=00085391163926');
     expect(call.url).toMatch(/[?&]an=[0-9a-f]{32}&/); // md5 app id
     expect(call.url).toMatch(/[?&]ah=[0-9a-f]{64}&/); // sha256 signature
     expect(call.url).toMatch(/[?&]rs=[0-9a-f]{128}/); // sha512 signature
@@ -150,13 +150,7 @@ describe('blu-ray.com provider', () => {
     const r = (await c.req('GET', '/barcode/085391163926?type=movie')).json();
     expect(headers['User-Agent']).toBe('My Movies/2026.2.0 Android 14 (34)');
     expect(headers.Accept).not.toContain('application/json');
-    // Without a login, error 8 on a barcode lookup explains what is missing.
-    expect(r.errors).toEqual([
-      {
-        source: 'bluray_com',
-        message: 'bluray_com: barcode lookups need a Blu-ray.com login: enter your Blu-ray.com username and password in Settings',
-      },
-    ]);
+    expect(r.errors).toEqual([{ source: 'bluray_com', message: 'bluray_com: api error 8 {"detail":"x"}' }]);
   });
 
   it('logs in like the app, sends the session, and re-logs in once when it goes stale', async () => {
@@ -218,6 +212,30 @@ describe('blu-ray.com provider', () => {
     });
     resetBluraySessions();
   }, 20_000); // four requests at the 2 s minimum spacing
+
+  it('sends the barcode as a 14-digit GTIN and reads the format from the title', async () => {
+    // Shape of a live querygtin.php answer: strings for numbers, no URL or 4K flag, "4K" in the title.
+    await start(
+      [
+        {
+          match: ['querygtin.php', 'gtin=00085391163926', 'othermedia=1'],
+          body: {
+            result: 'querygtin',
+            version: '0.1',
+            items: [{ categoryid: '7', pid: '9110', gpid: '9111', title: 'Test Movie 4K', studio: 'Fake Studios', countrycode: 'US', year: '2013' }],
+          },
+        },
+      ],
+      { blurayComEnabled: true, blurayComSecret: SECRET },
+    );
+    const r = (await c.req('GET', '/barcode/085391163926?type=movie')).json();
+    expect(r.errors).toEqual([]);
+    expect(r.status).toBe('confident');
+    expect(r.matches[0].candidate).toMatchObject({
+      work: { title: 'Test Movie', year: 2013 },
+      edition: { format: '4k_uhd', barcode: '085391163926', publisher: 'Fake Studios', externalIds: { bluray_com: '9110/7' } },
+    });
+  });
 
   it('says in the error that the failing lookup was signed in', async () => {
     const json = (b: unknown) => new Response(JSON.stringify(b), { status: 200, headers: { 'content-type': 'application/json' } });

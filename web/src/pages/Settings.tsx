@@ -206,11 +206,10 @@ function Unofficial({ s, admin }: { s: SettingsData; admin: boolean }) {
           Required. The My Movies app signs its requests with a key that is not shipped with Hardcopy. Supply it from your own copy of the app. Lookups stay off
           until it is set. See the provider README.
         </p>
-        <SecretInput k="blurayComUsername" label="Blu-ray.com username (required for barcode scans)" s={s} admin={admin} />
-        <SecretInput k="blurayComPassword" label="Blu-ray.com password (required for barcode scans)" s={s} admin={admin} />
+        <SecretInput k="blurayComUsername" label="Blu-ray.com username (optional)" s={s} admin={admin} />
+        <SecretInput k="blurayComPassword" label="Blu-ray.com password (optional)" s={s} admin={admin} />
         <p className="text-xs text-neutral-500">
-          Blu-ray.com only answers barcode lookups for a signed-in account. Use your own free Blu-ray.com account; Hardcopy signs in the way the app does and
-          sends a hash of the password, not the password itself.
+          Not needed for barcode lookups. When set, Hardcopy signs in the way the app does (it sends a hash of the password, not the password itself).
         </p>
         {admin && (
           <form

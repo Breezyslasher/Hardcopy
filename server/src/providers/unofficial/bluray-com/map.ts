@@ -10,9 +10,12 @@ function num(v: Num | undefined | null): number | null {
 }
 const flag = (v: Num | undefined) => num(v) === 1;
 
-/** Combines a separated leading article ("The") with the sortable title. */
+/** Format suffixes Blu-ray.com appends to product titles ("Now You See Me 4K"). */
+const TITLE_FORMAT = /\s+(4K|3D|Blu-ray|DVD)$/i;
+
+/** Combines a separated leading article ("The") with the sortable title, minus a format suffix. */
 function fullTitle(item: BlurayItem): string {
-  const title = (item.title ?? '').trim();
+  const title = (item.title ?? '').trim().replace(TITLE_FORMAT, '');
   const the = (item.the ?? '').trim();
   return the ? `${the} ${title}` : title;
 }
@@ -32,6 +35,11 @@ function parseYear(year: string | undefined): number | null {
 export function formatFromRelease(item: BlurayItem): string | null {
   if (flag(item.ultrahd)) return '4k_uhd';
   if (flag(item['3d'])) return 'bluray_3d';
+  // Barcode results can lack both the flags and the URL; the title suffix still says.
+  const suffix = TITLE_FORMAT.exec((item.title ?? '').trim())?.[1]?.toLowerCase();
+  if (suffix === '4k') return '4k_uhd';
+  if (suffix === '3d') return 'bluray_3d';
+  if (suffix === 'dvd') return 'dvd';
   const slug = decodeURIComponent(item.url ?? '').toLowerCase();
   if (/\b4k\b|\buhd\b/.test(slug)) return '4k_uhd';
   if (/\b3d\b/.test(slug)) return 'bluray_3d';

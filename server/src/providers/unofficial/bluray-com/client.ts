@@ -58,7 +58,9 @@ async function signedCall(
     const query = signedQuery({ params, secret, appVersion, timestamp, derived: opts.derived });
     // cacheTtl 0: each signed request is unique (nonce + timestamp), so the HTTP
     // cache would never hit. Repeat scans are served by the local barcode cache.
-    const body = opts.post
+    let body: ApiResult | null;
+    try {
+      body = opts.post
       ? await ctx.http.json<ApiResult>('bluray_com', `${API_BASE}${path}`, {
           cacheTtl: 0,
           minIntervalMs,
@@ -67,6 +69,12 @@ async function signedCall(
           headers: { ...appHeaders(appVersion), 'Content-Type': 'application/x-www-form-urlencoded' },
         })
       : await ctx.http.json<ApiResult>('bluray_com', `${API_BASE}${path}?${query}`, { cacheTtl: 0, minIntervalMs, headers: appHeaders(appVersion) });
+    } catch (err) {
+      // A rejected session comes back as HTTP 403 with {"error":"5"}; the HTTP client
+      // throws before reading the body, so treat a 403 on a signed-in call as a stale session.
+      if (err instanceof ProviderError && err.status === 403 && params.session) throw new BlurayApiError({ error: '5', message: 'session rejected' });
+      throw err;
+    }
     if (body === null) return {};
     if (body.error) {
       const retryTs = Number(body.ts) || undefined;
@@ -116,12 +124,7 @@ function account(ctx: ProviderContext): { username: string; password: string } |
 /** Logs in the way the app does: POST /api2/userauth.php with `u` and the `eph` proof. */
 async function login(ctx: ProviderContext): Promise<string> {
   const acct = account(ctx);
-  if (!acct) {
-    throw new ProviderError(
-      'bluray_com',
-      'barcode lookups need a Blu-ray.com login: enter your Blu-ray.com username and password in Settings',
-    );
-  }
+  if (!acct) throw new ProviderError('bluray_com', 'no Blu-ray.com username and password set');
   let body: ApiResult;
   try {
     body = await signedCall(ctx, '/api2/userauth.php', { u: acct.username }, { post: true, derived: (au, at) => ({ eph: loginProof(au, at, acct.password) }) });
@@ -136,8 +139,9 @@ async function login(ctx: ProviderContext): Promise<string> {
 }
 
 /**
- * Signed GET with the account's session. Barcode lookups need one (the API
- * answers error 8 without it); a stale session is replaced once by logging in again.
+ * Signed GET, with the account's session when a username and password are set
+ * (optional: lookups and detail work without one). A stale session is replaced
+ * once by logging in again.
  */
 async function signedGet(ctx: ProviderContext, path: string, params: Record<string, string>): Promise<ApiResult> {
   const acct = account(ctx);
@@ -158,14 +162,23 @@ async function signedGet(ctx: ProviderContext, path: string, params: Record<stri
         throw retryErr instanceof BlurayApiError ? signedIn(retryErr) : retryErr;
       }
     }
-    if (!acct && (err.code === '8' || err.staleSession) && path.includes('querygtin')) await login(ctx); // throws the "needs a login" message
     throw acct ? signedIn(err) : err;
   }
 }
 
 /** Barcode -> matching releases. */
+/**
+ * The app pads every scanned code to a 14-digit GTIN before the lookup ("00" before a
+ * 12-digit UPC, "0" before a 13-digit EAN); the API answers error 8 to anything else.
+ */
+export function toGtin14(code: string): string {
+  const digits = code.replace(/\D/g, '');
+  return digits.length === 12 || digits.length === 13 ? digits.padStart(14, '0') : digits;
+}
+
 export async function lookupBarcode(ctx: ProviderContext, upc: string): Promise<BlurayRelease[]> {
-  const body = await signedGet(ctx, '/api/querygtin.php', { gtin: upc, imgsz: '1' });
+  // othermedia=1: the app's scanner always asks for other media types too.
+  const body = await signedGet(ctx, '/api/querygtin.php', { gtin: toGtin14(upc), imgsz: '1', othermedia: '1' });
   const items = Array.isArray(body.items) ? (body.items as BlurayItem[]) : [];
   return items.map((item) => releaseFromItem(item, upc)).filter((r): r is BlurayRelease => r !== null);
 }
