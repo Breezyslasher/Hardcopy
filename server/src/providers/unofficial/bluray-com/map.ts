@@ -1,6 +1,14 @@
 import type { Candidate } from '../../types.js';
 import { compact, ids } from '../../types.js';
-import type { BlurayItem, BlurayProduct, BlurayRelease } from './types.js';
+import type { BlurayItem, BlurayProduct, BlurayRelease, Num } from './types.js';
+
+/** A number from the API, which sends most of them as strings. */
+function num(v: Num | undefined | null): number | null {
+  if (v === undefined || v === null || v === '') return null;
+  const n = typeof v === 'number' ? v : Number(v);
+  return Number.isFinite(n) ? n : null;
+}
+const flag = (v: Num | undefined) => num(v) === 1;
 
 /** Combines a separated leading article ("The") with the sortable title. */
 function fullTitle(item: BlurayItem): string {
@@ -22,8 +30,8 @@ function parseYear(year: string | undefined): number | null {
  * public lookup table.
  */
 export function formatFromRelease(item: BlurayItem): string | null {
-  if (item.ultrahd === 1) return '4k_uhd';
-  if (item['3d'] === 1) return 'bluray_3d';
+  if (flag(item.ultrahd)) return '4k_uhd';
+  if (flag(item['3d'])) return 'bluray_3d';
   const slug = decodeURIComponent(item.url ?? '').toLowerCase();
   if (/\b4k\b|\buhd\b/.test(slug)) return '4k_uhd';
   if (/\b3d\b/.test(slug)) return 'bluray_3d';
@@ -35,7 +43,8 @@ export function formatFromRelease(item: BlurayItem): string | null {
 }
 
 /** Disc regions from the `regions` bitmask (1=A, 2=B, 4=C). */
-function regionLabel(regions: number | undefined): string | null {
+function regionLabel(raw: Num | undefined): string | null {
+  const regions = num(raw);
   if (!regions || regions < 0) return null;
   const parts = [[1, 'A'], [2, 'B'], [4, 'C']].filter(([bit]) => regions & (bit as number)).map(([, l]) => l);
   if (!parts.length) return null;
@@ -46,12 +55,15 @@ const steelbookLike = (text: string) => /steel\s*book/i.test(text);
 const digibookLike = (text: string) => /digi\s*book|digipack|digipak/i.test(text);
 
 function baseRelease(item: BlurayItem, upc: string | null): BlurayRelease {
-  const id = item.pid !== undefined ? `${item.pid}${item.ctid !== undefined ? `/${item.ctid}` : ''}` : String(item.gpid ?? '');
+  const ctid = item.ctid ?? item.categoryid;
+  const id = item.pid !== undefined ? `${item.pid}${ctid !== undefined ? `/${ctid}` : ''}` : String(item.gpid ?? '');
   const title = fullTitle(item);
   const edition = (item.edition ?? '').replace(/&quot;/g, '"').trim() || null;
   const text = `${title} ${edition ?? ''}`;
-  const slip = item.slipcover === 1 || item.slipbox === 1;
-  const releaseDate = item.releasetimestamp ? new Date(item.releasetimestamp * 1000).toISOString().slice(0, 10) : null;
+  const slip = flag(item.slipcover) || flag(item.slipbox);
+  const ts = num(item.releasetimestamp);
+  const releaseDate = ts ? new Date(ts * 1000).toISOString().slice(0, 10) : null;
+  const discs = num(item.numdiscs);
   return {
     id,
     url: item.url ?? null,
@@ -66,11 +78,11 @@ function baseRelease(item: BlurayItem, upc: string | null): BlurayRelease {
     country: item.countrycode || null,
     studio: (item.studio ?? '').replace(/&quot;/g, '"').trim() || null,
     releaseDate,
-    discCount: typeof item.numdiscs === 'number' && item.numdiscs > 0 ? item.numdiscs : null,
+    discCount: discs && discs > 0 ? discs : null,
     upc,
     coverUrl: item.coverurl0 || null,
-    retailerExclusive: item.retailerexclusiveid && item.retailerexclusiveid > 0 ? 'Retailer exclusive' : null,
-    isTv: item.tv === 1 || item.tvseries === 1,
+    retailerExclusive: (num(item.retailerexclusiveid) ?? 0) > 0 ? 'Retailer exclusive' : null,
+    isTv: flag(item.tv) || flag(item.tvseries),
   };
 }
 
@@ -84,10 +96,10 @@ export function releaseFromItem(item: BlurayItem, upc: string): BlurayRelease | 
 /** Full product detail -> release. */
 export function mapProductDetail(product: BlurayProduct): BlurayRelease {
   const r = baseRelease(product, product.gtin ?? null);
-  if (product.discs?.num && !r.discCount) r.discCount = product.discs.num;
+  if (num(product.discs?.num) && !r.discCount) r.discCount = num(product.discs?.num);
   if (product.releasedate && !r.releaseDate) r.releaseDate = product.releasedate.slice(0, 10);
   if (product.packaging) {
-    r.slipcover = r.slipcover || product.packaging.slip === 1 || product.packaging.slipbox === 1;
+    r.slipcover = r.slipcover || flag(product.packaging.slip) || flag(product.packaging.slipbox);
     if (product.packaging.case) {
       r.steelbook = r.steelbook || steelbookLike(product.packaging.case);
       r.digibook = r.digibook || digibookLike(product.packaging.case);

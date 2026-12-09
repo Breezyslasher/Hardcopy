@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { resetBluraySessions } from '../src/providers/unofficial/bluray-com/client.js';
 import { releaseFromItem } from '../src/providers/unofficial/bluray-com/map.js';
+import { loginProof } from '../src/providers/unofficial/bluray-com/sign.js';
 import { fakeFetch, type Call, type Route } from './fake-fetch.js';
 import { type Client, makeClient } from './helpers.js';
 
@@ -148,8 +150,74 @@ describe('blu-ray.com provider', () => {
     const r = (await c.req('GET', '/barcode/085391163926?type=movie')).json();
     expect(headers['User-Agent']).toBe('My Movies/2026.2.0 Android 14 (34)');
     expect(headers.Accept).not.toContain('application/json');
-    expect(r.errors).toEqual([{ source: 'bluray_com', message: 'bluray_com: api error 8 {"detail":"x"}' }]);
+    // Without a login, error 8 on a barcode lookup explains what is missing.
+    expect(r.errors).toEqual([
+      {
+        source: 'bluray_com',
+        message: 'bluray_com: barcode lookups need a Blu-ray.com login: enter your Blu-ray.com username and password in Settings',
+      },
+    ]);
   });
+
+  it('logs in like the app, sends the session, and re-logs in once when it goes stale', async () => {
+    const seen: { url: string; method: string; body?: string }[] = [];
+    let logins = 0;
+    let lookups = 0;
+    const json = (b: unknown) => new Response(JSON.stringify(b), { status: 200, headers: { 'content-type': 'application/json' } });
+    const fetch = async (url: string, init?: RequestInit) => {
+      seen.push({ url, method: init?.method ?? 'GET', body: typeof init?.body === 'string' ? init.body : undefined });
+      if (url.includes('userauth.php')) {
+        logins++;
+        return json({ result: 'userauth', session: `fake-session-${logins}`, userid: '12345' });
+      }
+      if (url.includes('querygtin.php')) {
+        lookups++;
+        if (lookups === 1) return json({ result: 'querygtin', error: '6' }); // session expired
+        // The live API sends numbers as strings.
+        return json({
+          items: [
+            {
+              pid: '9110',
+              categoryid: '7',
+              title: 'Test Movie 4K',
+              year: '2013',
+              countrycode: 'US',
+              ultrahd: '1',
+              releasetimestamp: '1464667200',
+              url: 'https://www.blu-ray.com/movies/Test-Movie-4K-Blu-ray/9110/',
+            },
+          ],
+        });
+      }
+      return new Response('{"message":"nf"}', { status: 404 });
+    };
+    resetBluraySessions();
+    c = await makeClient({ fetch });
+    await c.req('PATCH', '/settings', {
+      blurayComEnabled: true,
+      blurayComSecret: SECRET,
+      blurayComUsername: 'fake-user',
+      blurayComPassword: 'fake-password',
+    });
+    const r = (await c.req('GET', '/barcode/085391163926?type=movie')).json();
+    expect(logins).toBe(2);
+    const login = seen.find((x) => x.url.includes('userauth.php'))!;
+    expect(login.method).toBe('POST');
+    expect(login.url).toBe('https://m.blu-ray.com/api2/userauth.php');
+    const form = new URLSearchParams(login.body);
+    expect(form.get('u')).toBe('fake-user');
+    expect(form.get('eph')).toBe(loginProof(form.get('au')!, form.get('at')!, 'fake-password'));
+    expect(login.body).not.toContain('fake-password');
+    const lookupsSeen = seen.filter((x) => x.url.includes('querygtin.php')).map((x) => new URL(x.url).searchParams.get('session'));
+    expect(lookupsSeen).toEqual(['fake-session-1', 'fake-session-2']);
+    expect(r.status).toBe('confident');
+    expect(r.matches[0].candidate.edition).toMatchObject({
+      format: '4k_uhd',
+      releaseDate: '2016-05-31',
+      externalIds: { bluray_com: '9110/7' },
+    });
+    resetBluraySessions();
+  }, 20_000); // four requests at the 2 s minimum spacing
 
   it('falls through to the UPC chain when the API errors', async () => {
     await start(

@@ -31,10 +31,12 @@ export interface BlurayRelease {
  * apply, and the mapper tolerates missing values.
  */
 export interface BlurayItem {
-  pid?: number;
-  gpid?: number;
-  ctid?: number;
-  movieid?: number;
+  pid?: Num;
+  gpid?: Num;
+  /** Category id: `ctid` in some responses, `categoryid` in others (search, detail). */
+  ctid?: Num;
+  categoryid?: Num;
+  movieid?: Num;
   title?: string;
   /** Leading article shown separately, e.g. "The". */
   the?: string;
@@ -45,23 +47,26 @@ export interface BlurayItem {
   /** "YYYY" or "YYYY-YYYY" for a TV range. */
   year?: string;
   studio?: string;
-  releasetimestamp?: number;
-  numdiscs?: number;
-  regions?: number;
-  '3d'?: number;
-  ultrahd?: number;
-  tv?: number;
-  tvseries?: number;
-  slipcover?: number;
-  slipbox?: number;
-  retailerexclusiveid?: number;
+  releasetimestamp?: Num;
+  numdiscs?: Num;
+  regions?: Num;
+  '3d'?: Num;
+  ultrahd?: Num;
+  tv?: Num;
+  tvseries?: Num;
+  slipcover?: Num;
+  slipbox?: Num;
+  retailerexclusiveid?: Num;
   gtin?: string;
 }
+
+/** The live API sends most numbers as strings ("ultrahd": "1"); the mapper accepts either. */
+export type Num = number | string;
 
 /** /api/products/get.php detail. A superset of BlurayItem with a few more fields. */
 export interface BlurayProduct extends BlurayItem {
   gtin?: string;
   releasedate?: string;
-  discs?: { num?: number; media?: string };
-  packaging?: { slip?: number; slipbox?: number; revcover?: number; case?: string };
+  discs?: { num?: Num; media?: string };
+  packaging?: { slip?: Num; slipbox?: Num; revcover?: Num; case?: string };
 }
