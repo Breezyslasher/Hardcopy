@@ -27,6 +27,14 @@ function parseYear(year: string | undefined): number | null {
 }
 
 /**
+ * Blu-ray.com category ids, as the My Movies app defines them (its category classes pair
+ * 7 with "Blu-ray" and 21 with "DVD"). 4K and 3D discs are in the Blu-ray category and
+ * are told apart by their flags or title suffix.
+ */
+const CATEGORY_BLURAY = 7;
+const CATEGORY_DVD = 21;
+
+/**
  * Hardcopy format from the product URL slug, refined by the UHD/3D flags. The
  * slug is the most reliable signal the app exposes (e.g.
  * ".../The-Matrix-4K-Blu-ray/..."); the numeric media/category ids have no
@@ -43,10 +51,14 @@ export function formatFromRelease(item: BlurayItem): string | null {
   const slug = decodeURIComponent(item.url ?? '').toLowerCase();
   if (/\b4k\b|\buhd\b/.test(slug)) return '4k_uhd';
   if (/\b3d\b/.test(slug)) return 'bluray_3d';
-  if (/hd-dvd|hddvd/.test(slug)) return 'hddvd';
+  if (/hd-dvd|hddvd/.test(slug)) return 'hd_dvd';
   if (/\bdvd\b/.test(slug)) return 'dvd';
   if (/\bvhs\b/.test(slug)) return 'vhs';
   if (/blu-ray|bluray/.test(slug)) return 'bluray';
+  // Barcode results carry the category, which separates DVDs from Blu-rays.
+  const category = num(item.categoryid);
+  if (category === CATEGORY_DVD) return 'dvd';
+  if (category === CATEGORY_BLURAY) return 'bluray';
   return null;
 }
 

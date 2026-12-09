@@ -26,7 +26,9 @@ working from a user's server. A made-up session gets HTTP 403 with error 5.
 Live responses send numbers as strings (`"ultrahd":"1"`), use `categoryid`
 rather than `ctid`, wrap product detail in `item`, and barcode results can lack
 `url` and the format flags (the title carries a "4K" / "3D" suffix instead);
-the mapper handles all of these.
+the mapper handles all of these. `categoryid` is 7 for Blu-ray (4K and 3D included)
+and 21 for DVD, as the app's own category classes define them. Barcode results do
+not mark TV releases; a season or "complete series" title is filed as TV.
 
 ## Capturing the app's traffic (done by the maintainer, locally)
 

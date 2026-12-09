@@ -301,8 +301,9 @@ async function blurayChain(run: Run, code: string) {
   const home = found.filter(isHome);
   const pick = found.length > 1 && home.length === 1 && found.every((c) => c === home[0] || (countryOf(c) && !isHome(c))) ? home[0] : null;
   const ordered = pick ? [pick, ...found.filter((c) => c !== pick)] : found;
-  for (const candidate of ordered.slice(0, 10)) {
-    const confidence = found.length === 1 ? 0.95 : candidate === pick ? 0.9 : 0.75;
+  for (const original of ordered.slice(0, 10)) {
+    const confidence = found.length === 1 ? 0.95 : original === pick ? 0.9 : 0.75;
+    const candidate = asTvWhenSeason(original);
     let work = candidate.work;
     if (run.enabled(tmdb)) {
       const results = await run.try(
@@ -317,6 +318,27 @@ async function blurayChain(run: Run, code: string) {
     }
     run.matches.push({ source: blurayCom.id, confidence, editionId: null, candidate: { ...candidate, work } });
   }
+}
+
+/**
+ * Blu-ray.com barcode results do not say whether a disc is a film or a TV release, but
+ * the title does ("Community: The Complete First Season"). Such a result becomes a TV
+ * work under the show's own name, with the seasons on the edition.
+ */
+function asTvWhenSeason(c: Candidate): Candidate {
+  if (c.work.type !== 'movie') return c;
+  const parsed = parseProductTitle(c.work.title);
+  if (parsed.type !== 'tv') return c;
+  const details = { ...(c.edition?.details ?? {}) };
+  delete details.digibook;
+  if (parsed.seasons.length) details.seasons = parsed.seasons;
+  if (parsed.completeSeries) details.completeSeries = true;
+  const sep = c.work.title.indexOf(parsed.title) === 0 ? c.work.title.slice(parsed.title.length).replace(/^[\s:\-–|]+/, '').trim() : '';
+  return {
+    ...c,
+    work: { ...c.work, type: 'tv', title: parsed.title },
+    edition: c.edition && { ...c.edition, editionName: c.edition.editionName ?? (sep || null), details },
+  };
 }
 
 /** Generic UPC lookup -> title parser -> TMDB / IGDB match. */
