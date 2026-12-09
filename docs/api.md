@@ -88,7 +88,8 @@ Values are stored as an append-only history of price points (`source`,
 - `POST /copies/{id}/values/refresh` asks the automatic pricing sources now and
   returns one result per source (`recorded`, `no_data` or `error`) plus the
   updated history. Automatic values are also refreshed in the background every
-  `priceRefreshDays` days (default 7).
+  `priceRefreshDays` days (default 7), and a copy added with
+  `POST /catalog/add` is valued in the background right after it is saved.
 
 ### Automatic pricing sources
 

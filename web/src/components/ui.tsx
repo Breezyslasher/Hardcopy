@@ -96,7 +96,7 @@ export function Cover({
   type,
 }: {
   src?: string | null;
-  /** Media type: music covers are square, everything else is poster-shaped. */
+  /** Media type: music covers are square, games keep their own shape, everything else is poster-shaped. */
   type?: string;
   /** Tried when src is missing or fails to load, e.g. the TMDB poster behind a disc cover. */
   fallback?: string | null;
@@ -106,10 +106,13 @@ export function Cover({
   const [step, setStep] = useState(0);
   const sources = [src, fallback].filter((u, i, a): u is string => !!u && a.indexOf(u) === i);
   const current = sources[step];
-  const shape = type === 'music' ? 'aspect-square' : 'aspect-[2/3]';
+  // Music is square. Game boxes vary (DVD-style, Switch, jewel case), so games keep the
+  // image's own proportions, never cropped. Everything else is poster-shaped.
+  const shape = type === 'music' ? 'aspect-square' : type === 'game' ? 'max-h-full object-contain' : 'aspect-[2/3]';
+  const placeholderShape = type === 'music' ? 'aspect-square' : 'aspect-[2/3]';
   if (!current) {
     return (
-      <div className={cx('flex items-center justify-center rounded-md bg-neutral-800 p-2 text-center text-xs text-neutral-500', shape, className)}>
+      <div className={cx('flex items-center justify-center rounded-md bg-neutral-800 p-2 text-center text-xs text-neutral-500', placeholderShape, className)}>
         {alt}
       </div>
     );
@@ -122,7 +125,7 @@ export function Cover({
       loading="lazy"
       referrerPolicy="no-referrer"
       onError={() => setStep((n) => n + 1)}
-      className={cx('rounded-md bg-neutral-800 object-cover', shape, className)}
+      className={cx('rounded-md', type === 'game' ? '' : 'bg-neutral-800 object-cover', shape, className)}
     />
   );
 }

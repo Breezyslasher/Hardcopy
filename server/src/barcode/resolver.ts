@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { Db } from '../db/index.js';
 import { barcodeMatches, editions, works } from '../db/schema.js';
 import { MediaType } from '../domain/media.js';
-import { discogs } from '../providers/discogs.js';
+import { discogs, homeRegion, isHomeCountry } from '../providers/discogs.js';
 import { googlebooks } from '../providers/googlebooks.js';
 import { igdb } from '../providers/igdb.js';
 import { musicbrainz } from '../providers/musicbrainz.js';
@@ -18,6 +18,8 @@ import { gameFormatForPlatform, type ParsedTitle, parseProductTitle } from './ti
 
 /** At or above this, the UI offers a one-tap "Save". */
 export const HIGH_CONFIDENCE = 0.85;
+/** The only official pressing from the user's region among several sharing a barcode. */
+const HOME_PRESSING = 0.86;
 
 export const BarcodeMatch = z
   .object({
@@ -198,8 +200,22 @@ async function musicChain(run: Run, code: string) {
     const found = await run.try(p.id, () => p.lookupBarcode!(run.deps.ctx, code, {}), []);
     if (found.length) {
       // Several pressings can share a barcode: return them all as a pick list.
-      const confidence = found.length === 1 ? unique : multiple;
-      run.matches.push(...found.slice(0, 10).map((candidate) => ({ source: p.id, confidence, editionId: null, candidate })));
+      // When exactly one is an official release from the user's region, it is
+      // picked (the others stay on the list behind it).
+      const region = homeRegion(run.deps.ctx.settings);
+      const home = found.filter(
+        (c) => isHomeCountry(c.edition?.details?.country as string | undefined, region) && !/unofficial/i.test(c.edition?.editionName ?? ''),
+      );
+      const pick = found.length > 1 && home.length === 1 ? home[0] : null;
+      run.matches.push(
+        ...found.slice(0, 10).map((candidate) => ({
+          source: p.id,
+          confidence: found.length === 1 ? unique : candidate === pick ? HOME_PRESSING : multiple,
+          editionId: null,
+          candidate,
+        })),
+      );
+      if (pick && !found.slice(0, 10).includes(pick)) run.matches.push({ source: p.id, confidence: HOME_PRESSING, editionId: null, candidate: pick });
       return;
     }
   }

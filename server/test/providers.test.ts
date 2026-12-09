@@ -189,3 +189,22 @@ describe('igdb', () => {
     });
   });
 });
+
+describe('Discogs pressing order', () => {
+  it('puts home-region releases first and unofficial releases last', async () => {
+    const { rankPressings, homeRegion } = await import('../src/providers/discogs.js');
+    const rows = [
+      { id: 1, country: 'Russia', format: ['CD', 'Album', 'Unofficial Release'] },
+      { id: 2, country: 'Philippines', format: ['CD'] },
+      { id: 3, country: 'Canada', format: ['CD'] },
+      { id: 4, country: 'US', format: ['CD'] },
+      { id: 5, country: 'Malaysia', format: ['CD'] },
+    ];
+    expect(rankPressings(rows, 'US').map((r) => r.id)).toEqual([4, 2, 3, 5, 1]);
+    expect(rankPressings(rows, 'CA').map((r) => r.id)).toEqual([3, 2, 4, 5, 1]);
+    expect(homeRegion({ language: 'en-US' })).toBe('US');
+    expect(homeRegion({ language: 'en-GB' })).toBe('GB');
+    expect(homeRegion({ language: 'en', ebayMarketplace: 'EBAY_AU' })).toBe('AU');
+    expect(homeRegion({})).toBe('US');
+  });
+});

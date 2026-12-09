@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { refreshDueValues, resetPricingAttempts } from '../src/pricing/index.js';
+import { refreshDueValues, resetPricingAttempts, settlePricing } from '../src/pricing/index.js';
 import { type Call, fakeFetch, type Route } from './fake-fetch.js';
 import { type Client, makeClient } from './helpers.js';
 
@@ -133,6 +133,28 @@ describe('scheduled refresh', () => {
     await start([SUGGESTIONS], {});
     await album();
     expect(await refreshDueValues(c.app.db, c.app.http)).toEqual({ checked: 0, recorded: 0, errors: 0 });
+    expect(calls).toHaveLength(0);
+  });
+});
+
+describe('valuing new copies', () => {
+  it('values a copy added through the catalog in the background', async () => {
+    await start([SUGGESTIONS]);
+    const res = await c.req('POST', '/catalog/add', {
+      work: { type: 'music', title: 'Test Album', creators: ['Fake Band'] },
+      edition: { format: 'cd', externalIds: { discogs_release: '900001' } },
+      copy: { conditionMedia: 'near_mint' },
+    });
+    expect(res.statusCode, res.body).toBe(201);
+    await settlePricing();
+    const copy = (await c.req('GET', `/copies/${res.json().copy.id}`)).json();
+    expect(copy.currentValue).toMatchObject({ source: 'discogs', valueCents: 3804 });
+  });
+
+  it('makes no requests when no source applies', async () => {
+    await start([SUGGESTIONS], {});
+    await c.req('POST', '/catalog/add', { work: { type: 'music', title: 'Test Album' }, edition: { format: 'cd' }, copy: {} });
+    await settlePricing();
     expect(calls).toHaveLength(0);
   });
 });
