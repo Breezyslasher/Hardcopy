@@ -79,6 +79,8 @@ export interface ResolveOptions {
   issue?: string;
 }
 
+const isCollected = (format: string | null | undefined) => !!format && format !== 'single_issue';
+
 class Run {
   matches: BarcodeMatch[] = [];
   sourcesTried: string[] = [];
@@ -446,11 +448,14 @@ export async function resolveBarcode(deps: ResolverDeps, code: string, opts: Res
 
   // A comic UPC without its add-on names the series, not an issue: anything
   // saved under it is only a guess, and the sources are asked as well.
+  // Trade paperbacks and hardcovers carry a plain UPC of their own, which names the book
+  // itself: one saved as a collected edition is trusted like any other saved barcode.
   const comic = looksLikeComic(info) && (!type || type === 'comic');
-  const seriesOnly = comic && !info.addon;
+  let seriesOnly = comic && !info.addon;
   if (!opts.remoteOnly) {
     run.sourcesTried.push('local');
     const local = localMatches(deps.db, info);
+    if (seriesOnly && local.some((m) => isCollected(m.candidate.edition?.format))) seriesOnly = false;
     run.matches.push(...(seriesOnly ? local.map((m) => ({ ...m, confidence: Math.min(m.confidence, 0.6) })) : local));
   }
 
@@ -495,6 +500,12 @@ export async function resolveBarcode(deps: ResolverDeps, code: string, opts: Res
     sourcesTried: [...new Set(run.sourcesTried)],
     errors: run.errors,
     addon: info.addon,
-    issueNeeded: seriesOnly && !opts.issue && status !== 'confident' && run.enabled(metron),
+    // A product name such as "... TP" or "... HC" shows a collected edition: there is no issue to ask for.
+    issueNeeded:
+      seriesOnly &&
+      !opts.issue &&
+      status !== 'confident' &&
+      run.enabled(metron) &&
+      !(run.parsedTitle?.type === 'comic' && isCollected(run.parsedTitle.format)),
   };
 }

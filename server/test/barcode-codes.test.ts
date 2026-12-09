@@ -52,6 +52,9 @@ describe('parseProductTitle', () => {
     ['Bee Movie [DVD] Widescreen Edition', { title: 'Bee Movie', format: 'dvd' }],
     ['The Lego Movie (2014) (Blu-ray + DVD + Digital)', { title: 'The Lego Movie', year: 2014, format: 'bluray' }],
     ['Fake Trinket Figure', { title: 'Fake Trinket Figure', format: null, type: null }],
+    ['Fake Hero Vol 2 TP', { title: 'Fake Hero Vol 2', format: 'trade_paperback', type: 'comic' }],
+    ['Fake Hero Deluxe HC 25% Off', { title: 'Fake Hero Deluxe', format: 'hardcover', type: 'comic' }],
+    ['Fake Saga Sc 2nd Printing', { title: 'Fake Saga', format: 'trade_paperback', markers: ['2nd Printing'] }],
   ];
   it.each(cases)('%s', (input, expected) => {
     expect(parseProductTitle(input)).toMatchObject(expected);

@@ -108,6 +108,29 @@ describe('comic barcodes', () => {
     expect(r.issueNeeded).toBe(true);
   });
 
+  it('does not ask for an issue when the product name shows a trade paperback', async () => {
+    await start([
+      { match: ['metron.cloud/api/issue/?', `upc_starts_with=${UPC}`], body: { count: 0, results: [] } },
+      { match: ['upcitemdb.com'], body: { code: 'OK', total: 1, items: [{ upc: UPC, title: 'Fake Hero The Long Night Sc 20% Off Writer Artist 1st Printing' }] } },
+    ]);
+    const r = await scan(UPC);
+    expect(r).toMatchObject({ issueNeeded: false, parsedTitle: { type: 'comic', format: 'trade_paperback' } });
+    expect(r.matches[0].candidate).toMatchObject({
+      work: { type: 'comic', title: 'Fake Hero The Long Night Writer Artist' },
+      edition: { format: 'trade_paperback', editionName: '1st Printing', barcode: UPC },
+    });
+  });
+
+  it('trusts a saved barcode for a collected edition', async () => {
+    await start([SERIES]);
+    const w = (await c.req('POST', '/works', { type: 'comic', title: 'Fake Hero Vol. 1' })).json();
+    const e = (await c.req('POST', '/editions', { workId: w.id, format: 'trade_paperback', barcode: UPC })).json();
+    const r = await scan(UPC);
+    expect(r).toMatchObject({ status: 'confident', issueNeeded: false });
+    expect(r.matches[0]).toMatchObject({ editionId: e.id, source: 'local' });
+    expect(calls.some((x) => x.url.includes('metron'))).toBe(false);
+  });
+
   it('is skipped without a Metron token', async () => {
     await start([], {});
     const r = await scan(FULL).catch(() => null);
