@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'vitest';
+import { classify, isbn10to13 } from '../src/barcode/codes.js';
+import { titleSimilarity } from '../src/barcode/similarity.js';
+import { gameFormatForPlatform, parseProductTitle } from '../src/barcode/title-parser.js';
+
+describe('classify', () => {
+  it('recognizes UPC-A and its EAN-13 form', () => {
+    const c = classify('0 00000 00003 1');
+    expect(c).toMatchObject({ normalized: '000000000031', kind: 'upca', valid: true, regionHint: 'NTSC-U' });
+    expect(c.variants).toEqual(['000000000031', '0000000000031']);
+    expect(classify('000000000032').valid).toBe(false);
+  });
+
+  it('recognizes ISBN-13 and converts ISBN-10', () => {
+    expect(classify('978-0-00-000001-9')).toMatchObject({ kind: 'isbn13', valid: true, isbn13: '9780000000019' });
+    expect(isbn10to13('0306406152')).toBe('9780306406157');
+    expect(classify('0-306-40615-2')).toMatchObject({ kind: 'isbn10', valid: true, isbn13: '9780306406157' });
+  });
+
+  it('guesses game regions from the GS1 prefix', () => {
+    expect(classify('5000000000012').regionHint).toBe('PAL');
+    expect(classify('4900000000006')).toMatchObject({ kind: 'ean13', regionHint: 'NTSC-J' });
+  });
+
+  it('marks junk as unknown', () => {
+    expect(classify('hello')).toMatchObject({ kind: 'unknown', valid: false });
+  });
+});
+
+describe('parseProductTitle', () => {
+  const cases: [string, Partial<ReturnType<typeof parseProductTitle>>][] = [
+    [
+      'The Matrix [4K UHD + Blu-ray] (Steelbook)',
+      { title: 'The Matrix', format: '4k_uhd', markers: ['Steelbook'], type: 'movie' },
+    ],
+    [
+      'Breaking Bad: The Complete Series (Blu-ray, 2014)',
+      { title: 'Breaking Bad', year: 2014, format: 'bluray', completeSeries: true, type: 'tv' },
+    ],
+    ['Friends - Season 3 [DVD]', { title: 'Friends', seasons: [3], format: 'dvd', type: 'tv' }],
+    ['The Office: Seasons 1-3 (DVD)', { title: 'The Office', seasons: [1, 2, 3] }],
+    ['Mario Kart 8 Deluxe - Nintendo Switch', { title: 'Mario Kart 8 Deluxe', platform: 'Nintendo Switch', type: 'game' }],
+    ['Halo 3 Xbox 360 Game', { title: 'Halo 3', platform: 'Xbox 360' }],
+    ["Alien (1979) Collector's Edition DVD", { title: 'Alien', year: 1979, markers: ["Collector's Edition"] }],
+    [
+      'Blade Runner 2049 (4K Ultra HD + Blu-ray + Digital) Best Buy Exclusive SteelBook',
+      { title: 'Blade Runner 2049', year: null, format: '4k_uhd', markers: ['Steelbook', 'Retailer Exclusive'] },
+    ],
+    ['Rumours Vinyl LP', { title: 'Rumours', format: 'vinyl_lp', type: 'music' }],
+    ['Bee Movie [DVD] Widescreen Edition', { title: 'Bee Movie', format: 'dvd' }],
+    ['The Lego Movie (2014) (Blu-ray + DVD + Digital)', { title: 'The Lego Movie', year: 2014, format: 'bluray' }],
+    ['Fake Trinket Figure', { title: 'Fake Trinket Figure', format: null, type: null }],
+  ];
+  it.each(cases)('%s', (input, expected) => {
+    expect(parseProductTitle(input)).toMatchObject(expected);
+  });
+
+  it('maps platforms to physical formats', () => {
+    expect(gameFormatForPlatform('Nintendo Switch')).toBe('card');
+    expect(gameFormatForPlatform('Super Nintendo')).toBe('cartridge');
+    expect(gameFormatForPlatform('PlayStation 5')).toBe('disc');
+  });
+});
+
+describe('titleSimilarity', () => {
+  it('ignores case, punctuation and leading articles', () => {
+    expect(titleSimilarity('The Matrix', 'matrix')).toBe(1);
+    expect(titleSimilarity('Test Movie', 'Test Movie Returns')).toBeGreaterThan(0.6);
+    expect(titleSimilarity('Test Movie', 'Completely Different')).toBeLessThan(0.3);
+  });
+});

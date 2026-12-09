@@ -1,0 +1,64 @@
+# Metadata providers
+
+Each provider lives in `server/src/providers/` behind one interface
+(`search`, `lookupBarcode`, `getById`). A provider whose credentials are not
+configured is hidden (`GET /api/v1/lookup/providers` reports `enabled: false`),
+never an error. All requests send the `Hardcopy/<version>` User-Agent, are queued
+per provider to stay inside published rate limits, retry twice on 429/503 with
+backoff, and successful responses are cached in the database for 30 days.
+
+| Provider | Types | Key (Settings) | Used for |
+|---|---|---|---|
+| TMDB | movie, tv | `tmdbApiKey` (v3 key or v4 read token) | Work details: title, year, directors/creators, poster |
+| Discogs | music | `discogsToken` (personal access token) | Barcode -> exact pressing; search |
+| MusicBrainz + Cover Art Archive | music | none | Barcode and search fallback; 1 request/second |
+| Open Library | book, manga, comic | none | ISBN -> edition (binding, pages, publisher) |
+| Google Books | book, manga, comic | `googleBooksApiKey` (optional, raises quota) | ISBN fallback; search |
+| IGDB | game | `igdbClientId` + `igdbClientSecret` (Twitch app) | Game details: developer, publisher, platforms |
+| UPCitemdb | any | `upcitemdbKey` (optional; free trial ~100/day without) | Barcode -> retail product name for the title parser |
+
+Not yet implemented: Hardcover, AniList / MangaDex, Comic Vine, PriceCharting
+(milestone 3), and the unofficial Blu-ray.com provider (milestone 1.5, waiting on
+the captured My Movies app calls).
+
+## Barcode resolution
+
+`GET /api/v1/barcode/{code}?type=` runs (`server/src/barcode/resolver.ts`):
+
+1. **Local barcode cache** (`barcode_matches`, plus editions carrying the code;
+   UPC-A and its EAN-13 form are treated as the same code). A hit returns
+   immediately with no network calls.
+2. By type, stopping at the first source that answers:
+   - ISBN (978/979 or a valid ISBN-10), type book / manga / comic or none:
+     Open Library -> Google Books. Confidence 0.95.
+   - Music: Discogs -> MusicBrainz. One result 0.9 / 0.85; several pressings
+     sharing a barcode come back as a pick list at 0.7 / 0.65.
+   - Movie, TV, game, comic (no ISBN), other: UPC lookup -> title parser ->
+     TMDB (movie/TV) or IGDB (game). Confidence 0.35-0.8 from title similarity,
+     year and platform. Without a metadata key the parsed product name itself is
+     offered at 0.3.
+   - No type given: music sources first (they answer barcodes directly), then
+     the UPC lookup.
+3. `status` is `confident` when exactly one match is at or above 0.85,
+   `ambiguous` when the user should pick, `none` for manual entry.
+
+Any provider error is recorded in `errors`, logged, and the chain continues.
+
+The title parser (`title-parser.ts`) turns names like
+`The Matrix [4K UHD + Blu-ray] (Steelbook)` into a clean title, year, format,
+edition markers (Steelbook, Collector's Edition, Criterion...), TV seasons and
+game platform. Game regions are guessed from the GS1 barcode prefix.
+
+## Confirm step
+
+`POST /api/v1/catalog/add` saves the chosen (and possibly edited) candidate:
+work + edition, optionally a copy, in one transaction. Works are reused when a
+work of the same type shares an external ID; editions are reused by external ID
+(or barcode + format when the candidate has none). The barcode is written to the
+local cache as user-confirmed, so the next scan is instant.
+
+## Tests
+
+`server/test/fixtures/` holds synthetic responses shaped like each API's real
+responses; tests serve them through a fake `fetch`, and any unexpected network
+call fails the test.

@@ -1,0 +1,21 @@
+{
+  "id": 1000001,
+  "title": "Test Album",
+  "artists": [{ "name": "Fake Band (2)" }],
+  "year": 1977,
+  "released": "1977-02-04",
+  "country": "US",
+  "labels": [{ "name": "Fake Records", "catno": "FR 1001" }],
+  "formats": [{ "name": "Vinyl", "qty": "1", "descriptions": ["LP", "Album", "Gatefold"], "text": "Clear Vinyl" }],
+  "identifiers": [{ "type": "Barcode", "value": "0 00000 00001 7" }, { "type": "Matrix / Runout", "value": "FAKE-1" }],
+  "tracklist": [
+    { "position": "A1", "title": "Fake Song One", "duration": "3:37", "type_": "track" },
+    { "position": "", "title": "Side B", "type_": "heading" },
+    { "position": "B1", "title": "Fake Song Two", "duration": "", "type_": "track" }
+  ],
+  "images": [{ "type": "secondary", "uri": "https://example.invalid/back.jpg" }, { "type": "primary", "uri": "https://example.invalid/front.jpg" }],
+  "genres": ["Rock"],
+  "styles": ["Soft Rock"],
+  "master_id": 2000001,
+  "uri": "https://www.discogs.com/release/1000001-Fake-Band-Test-Album"
+}

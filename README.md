@@ -7,9 +7,12 @@ Hardcopy separates the **work** (the movie, album, book...) from the **edition**
 (a specific release: format, barcode, region, "Steelbook", "1st pressing"...) and
 from the **copy** you physically own (condition, completeness, purchase details).
 
-> Status: early development. The API core (setup, auth, API tokens, settings,
-> works / editions / copies / collections) is in place. Metadata providers,
-> barcode resolution, pricing and the web UI are next. See `CLAUDE.md` for the roadmap.
+> Status: early development. The API is in place: setup, auth, API tokens,
+> settings, works / editions / copies / collections, metadata lookup (TMDB,
+> Discogs, MusicBrainz, Open Library, Google Books, IGDB) and barcode resolution
+> with a confirm step. Values, import/export and the web UI are next. See
+> `CLAUDE.md` for the roadmap and [`docs/providers.md`](docs/providers.md) for the
+> lookup chain.
 
 ## Install (Docker)
 

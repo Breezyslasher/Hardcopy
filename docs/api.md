@@ -50,8 +50,24 @@ Codes: `validation_error` / `bad_request` (400), `unauthorized` /
 Money is integer minor units (`purchasePriceCents`) plus an ISO-4217 currency.
 Dates are `YYYY`, `YYYY-MM` or `YYYY-MM-DD`; timestamps are ISO-8601 UTC.
 
-## Barcodes
+## Barcodes and lookups
 
 Barcodes are normalized to digits (and `X`). Saving an edition with a barcode
 records a user-confirmed entry in the local barcode cache, so the next scan of
 that barcode resolves instantly.
+
+The scan flow:
+
+1. `GET /barcode/{code}?type=movie` returns `status` (`confident`, `ambiguous`,
+   `none`) and `matches`, each with `source`, `confidence`, `editionId` (set for
+   editions already in the catalog) and a `candidate` with `work` and `edition`
+   fields ready to pre-fill a form.
+2. `POST /catalog/add` with the chosen candidate's `work` and `edition` (edited
+   as needed), the `barcode`, the match `source`, and optionally a `copy`.
+   For a local match, send `editionId` instead.
+
+Other endpoints: `GET /lookup/providers`, `GET /lookup/search?q=&type=`,
+`GET /lookup/{provider}/{sourceId}` for full details, `POST /barcode/confirm`
+to link a barcode to an existing edition, and
+`DELETE /barcode/{code}/editions/{editionId}` to forget a match.
+See [providers.md](providers.md) for the resolution chain.

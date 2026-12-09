@@ -24,12 +24,21 @@ import { settingsRoutes } from './routes/settings.js';
 import { tokenRoutes } from './routes/tokens.js';
 import { userRoutes } from './routes/users.js';
 import { workRoutes } from './routes/works.js';
+import { barcodeRoutes } from './routes/barcode.js';
+import { catalogRoutes } from './routes/catalog.js';
+import { lookupRoutes } from './routes/lookup.js';
+import { type FetchLike, HttpClient } from './providers/http.js';
 
 export interface AppOptions {
   db: Db;
   config: ServerConfig;
   sessionSecret: string;
   logger?: boolean | object;
+  /** Replaces global fetch for provider calls (tests use recorded fixtures). */
+  fetch?: FetchLike;
+  /** Per-provider minimum ms between requests; tests set these to 0. */
+  rateLimits?: Record<string, number>;
+  retryDelayMs?: number;
 }
 
 export type App = FastifyInstance;
@@ -42,6 +51,7 @@ declare module 'fastify' {
   interface FastifyInstance {
     db: Db;
     config: ServerConfig;
+    http: HttpClient;
   }
 }
 
@@ -56,6 +66,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   app.setSerializerCompiler(serializerCompiler);
   app.decorate('db', opts.db);
   app.decorate('config', opts.config);
+  app.decorate('http', new HttpClient(opts.db, opts.fetch, { rateLimits: opts.rateLimits, retryDelayMs: opts.retryDelayMs }));
   app.decorateRequest('user', null);
 
   await app.register(fastifyCookie, { secret: opts.sessionSecret });
@@ -122,6 +133,9 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
       await typed.register(editionRoutes);
       await typed.register(copyRoutes);
       await typed.register(collectionRoutes);
+      await typed.register(lookupRoutes);
+      await typed.register(barcodeRoutes);
+      await typed.register(catalogRoutes);
       api.setNotFoundHandler((request, reply) =>
         reply.code(404).send({ error: 'not_found', message: `No route ${request.method} ${request.url}` }),
       );

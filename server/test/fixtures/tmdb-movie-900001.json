@@ -1,0 +1,11 @@
+{
+  "id": 900001,
+  "title": "Test Movie",
+  "release_date": "1999-03-31",
+  "poster_path": "/fakeposter1.jpg",
+  "overview": "A fake film used in tests.",
+  "runtime": 136,
+  "imdb_id": "tt0000001",
+  "genres": [{ "id": 1, "name": "Science Fiction" }],
+  "credits": { "cast": [], "crew": [{ "job": "Director", "name": "Fake Director" }, { "job": "Producer", "name": "Fake Producer" }] }
+}

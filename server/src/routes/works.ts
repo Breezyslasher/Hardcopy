@@ -31,7 +31,7 @@ export const Work = z
   })
   .meta({ id: 'Work' });
 
-const WorkInput = z.object({
+export const WorkInput = z.object({
   type: MediaType,
   title: z.string().trim().min(1).max(500),
   year: z.number().int().min(1800).max(2200).nullable().optional(),

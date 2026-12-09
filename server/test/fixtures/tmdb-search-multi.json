@@ -1,0 +1,7 @@
+{
+  "results": [
+    { "id": 900001, "media_type": "movie", "title": "Test Movie", "release_date": "1999-03-31", "poster_path": null },
+    { "id": 800001, "media_type": "tv", "name": "Test Show", "first_air_date": "2008-01-20", "poster_path": "/fakeshow.jpg" },
+    { "id": 700001, "media_type": "person", "name": "Fake Person" }
+  ]
+}

@@ -20,7 +20,7 @@ import {
 import { Edition } from './editions.js';
 import { toWork, Work } from './works.js';
 
-const CopyFields = z.object({
+export const CopyFields = z.object({
   conditionMedia: Condition.nullable().optional(),
   conditionPackaging: Condition.nullable().optional(),
   completeness: Completeness.nullable().optional(),
@@ -112,6 +112,14 @@ function setCollections(db: Db, copyId: number, collectionIds: number[]) {
   }
   db.delete(collectionCopies).where(eq(collectionCopies.copyId, copyId)).run();
   for (const collectionId of unique) db.insert(collectionCopies).values({ collectionId, copyId }).run();
+}
+
+/** Inserts a copy and its collection memberships. Call inside a transaction. */
+export function createCopy(db: Db, editionId: number, body: z.infer<typeof CopyFields>): number {
+  const { collectionIds, ...fields } = body;
+  const row = db.insert(copies).values({ ...fields, editionId }).returning().get();
+  if (collectionIds) setCollections(db, row.id, collectionIds);
+  return row.id;
 }
 
 export const copyRoutes: FastifyPluginAsyncZod = async (app) => {
@@ -206,14 +214,10 @@ export const copyRoutes: FastifyPluginAsyncZod = async (app) => {
       },
     },
     async (request, reply) => {
-      const { collectionIds, ...fields } = request.body;
-      const edition = db.select().from(editions).where(eq(editions.id, fields.editionId)).get();
+      const { editionId, ...fields } = request.body;
+      const edition = db.select().from(editions).where(eq(editions.id, editionId)).get();
       if (!edition) throw notFound('Edition');
-      const id = db.transaction((tx) => {
-        const row = tx.insert(copies).values(fields).returning().get();
-        if (collectionIds) setCollections(tx as unknown as Db, row.id, collectionIds);
-        return row.id;
-      });
+      const id = db.transaction((tx) => createCopy(tx as unknown as Db, editionId, fields));
       return reply.code(201).send(getCopy(db, id)!);
     },
   );

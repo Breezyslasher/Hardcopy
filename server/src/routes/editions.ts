@@ -44,7 +44,7 @@ export const Edition = z
 
 const optStr = (max = 500) => z.string().trim().min(1).max(max).nullable().optional();
 
-const EditionFields = z.object({
+export const EditionFields = z.object({
   format: z.string().trim().min(1).max(50),
   barcode: optStr(32),
   catalogNumber: optStr(100),
@@ -80,15 +80,33 @@ export function rememberBarcode(db: Db, barcode: string, editionId: number, sour
     .run();
 }
 
+export function checkForType(type: string, format: string, details: unknown) {
+  const res = validateEditionForType(type as MediaType, format, details);
+  if ('errors' in res) throw badRequest('Edition does not match its work type', res.errors);
+  return res.details;
+}
+
+/**
+ * Inserts an edition after validating it against its work's type. A barcode is
+ * normalized and recorded as a confirmed match in the local barcode cache.
+ * Call inside a transaction when combined with other writes.
+ */
+export function createEdition(
+  db: Db,
+  work: typeof works.$inferSelect,
+  body: z.infer<typeof EditionFields>,
+  source = 'manual',
+) {
+  const details = checkForType(work.type, body.format, body.details);
+  const barcode = body.barcode ? normalizeBarcode(body.barcode) || null : body.barcode;
+  const e = db.insert(editions).values({ ...body, workId: work.id, barcode, details }).returning().get();
+  if (barcode) rememberBarcode(db, barcode, e.id, source);
+  return e;
+}
+
 export const editionRoutes: FastifyPluginAsyncZod = async (app) => {
   const { db } = app;
   app.addHook('onRequest', requireUser);
-
-  function checkForType(type: string, format: string, details: unknown) {
-    const res = validateEditionForType(type as MediaType, format, details);
-    if ('errors' in res) throw badRequest('Edition does not match its work type', res.errors);
-    return res.details;
-  }
 
   app.get(
     '/editions',
@@ -161,13 +179,8 @@ export const editionRoutes: FastifyPluginAsyncZod = async (app) => {
       const body = request.body;
       const work = db.select().from(works).where(eq(works.id, body.workId)).get();
       if (!work) throw notFound('Work');
-      const details = checkForType(work.type, body.format, body.details);
-      const barcode = body.barcode ? normalizeBarcode(body.barcode) || null : body.barcode;
-      const row = db.transaction((tx) => {
-        const e = tx.insert(editions).values({ ...body, barcode, details }).returning().get();
-        if (barcode) rememberBarcode(tx as unknown as Db, barcode, e.id, 'manual');
-        return e;
-      });
+      const { workId: _w, ...fields } = body;
+      const row = db.transaction((tx) => createEdition(tx as unknown as Db, work, fields));
       return reply.code(201).send(row);
     },
   );

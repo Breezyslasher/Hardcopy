@@ -213,3 +213,16 @@ export const barcodeMatches = sqliteTable(
   },
   (t) => [uniqueIndex('barcode_matches_barcode_edition_uq').on(t.barcode, t.editionId)],
 );
+
+/** Cached responses from remote metadata providers, keyed by provider + request. */
+export const providerCache = sqliteTable(
+  'provider_cache',
+  {
+    key: text('key').primaryKey(),
+    provider: text('provider').notNull(),
+    value: text('value', { mode: 'json' }).notNull(),
+    expiresAt: text('expires_at').notNull(),
+    createdAt: text('created_at').notNull().default(now),
+  },
+  (t) => [index('provider_cache_expires_idx').on(t.expiresAt)],
+);

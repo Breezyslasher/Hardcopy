@@ -1,0 +1,7 @@
+{
+  "pagination": { "page": 1, "pages": 1, "per_page": 25, "items": 2 },
+  "results": [
+    { "id": 1000001, "type": "release", "title": "Fake Band (2) - Test Album", "year": "1977", "country": "US", "format": ["Vinyl", "LP", "Album"], "label": ["Fake Records"], "catno": "FR 1001", "barcode": ["0 00000 00001 7"], "cover_image": "https://example.invalid/cover1.jpg", "master_id": 2000001 },
+    { "id": 1000002, "type": "release", "title": "Fake Band (2) - Test Album", "year": "1977", "country": "UK", "format": ["Vinyl", "LP", "Album", "Reissue"], "label": ["Fake Records UK"], "catno": "FRUK 1", "barcode": ["000000000017"], "cover_image": "https://example.invalid/cover2.jpg", "master_id": 2000001 }
+  ]
+}
