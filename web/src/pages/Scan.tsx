@@ -1,9 +1,9 @@
 import { useMutation } from '@tanstack/react-query';
 import { type FormEvent, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { api, type BarcodeMatch, type BarcodeResolution, type Candidate, errorMessage, type MediaType, unwrap } from '../api/client';
+import { api, type BarcodeMatch, type BarcodeResolution, type Candidate, errorMessage, lookupDetails, type MediaType, unwrap } from '../api/client';
 import { ItemForm, type SavedResult } from '../components/ItemForm';
-import { Badge, Button, Card, EditionCover, ErrorText, Input, PageHeader, Spinner, cx } from '../components/ui';
+import { Badge, Button, Card, EditionCover, ErrorText, Input, PageHeader, Select, Spinner, cx } from '../components/ui';
 import { MEDIA_TYPES, formatLabel, sourceLabel, typeLabel } from '../lib/labels';
 import { Scanner, decodeImageFile } from '../scan/Scanner';
 
@@ -56,6 +56,74 @@ function MatchRow({ m, onPick }: { m: BarcodeMatch; onPick: () => void }) {
         </div>
       </div>
     </button>
+  );
+}
+
+/**
+ * The scanned barcode attached to a search result: the result describes the work (and maybe
+ * another printing), the barcode is what's on the shelf. Edition ids from the search would
+ * point at that other printing, so they are dropped.
+ */
+const withBarcode = (c: Candidate, barcode: string): Candidate => ({
+  ...c,
+  edition: { ...(c.edition ?? {}), barcode, externalIds: {} },
+});
+
+/**
+ * When no source knows a barcode (special retailer printings often aren't listed), search by
+ * title instead. Saving the pick remembers the barcode, so the next scan finds it at once.
+ */
+function TitleSearch({ res, initialType, onPick }: { res: BarcodeResolution; initialType: MediaType; onPick: (m: BarcodeMatch) => void }) {
+  const [t, setT] = useState<MediaType>(initialType);
+  const [q, setQ] = useState(res.parsedTitle?.title ?? '');
+  const search = useMutation({
+    mutationFn: () => unwrap(api.GET('/api/v1/lookup/search', { params: { query: { q: q.trim(), type: t, limit: 10 } } })),
+  });
+  const details = useMutation({
+    mutationFn: (c: Candidate) => lookupDetails(c.source, c.sourceId).catch(() => c),
+    onSuccess: (full, c) =>
+      onPick({
+        source: c.source,
+        confidence: 0.5,
+        editionId: null,
+        candidate: withBarcode({ ...full, work: { ...full.work, type: c.work.type } }, res.barcode),
+      }),
+  });
+  return (
+    <div className="space-y-2">
+      <p className="text-sm text-neutral-400">Search by title instead. The barcode is saved with what you pick, so the next scan finds it.</p>
+      <form
+        className="flex flex-col gap-2 sm:flex-row"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (q.trim()) search.mutate();
+        }}
+      >
+        <Select value={t} onChange={(e) => setT(e.target.value as MediaType)} className="sm:w-36" aria-label="Type">
+          {MEDIA_TYPES.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.label}
+            </option>
+          ))}
+        </Select>
+        <Input placeholder="Title, e.g. Fairy Tail 1" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Title" />
+        <Button type="submit" disabled={!q.trim() || search.isPending}>
+          {search.isPending ? 'Searching…' : 'Search'}
+        </Button>
+      </form>
+      {search.error && <ErrorText>{errorMessage(search.error)}</ErrorText>}
+      {search.data && !search.data.results.length && <p className="text-sm text-neutral-500">Nothing found.</p>}
+      {details.isPending && <Spinner label="Loading details…" />}
+      <div className="space-y-2">
+        {search.data?.results.map((c) => (
+          <MatchRow
+            key={`${c.source}:${c.sourceId}`}
+            m={{ source: c.source, confidence: 0.5, editionId: null, candidate: c }}
+            onPick={() => details.mutate(c)}
+          />
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -186,7 +254,7 @@ export function ScanPage() {
             confidence={m?.confidence}
             expanded={!m || m.confidence < 0.85}
             onSaved={(result) => setStep({ kind: 'saved', result, barcode: step.res.barcode })}
-            onCancel={() => (step.res.matches.length > 1 ? setStep({ kind: 'results', res: step.res }) : reset())}
+            onCancel={() => (step.res.matches.length !== 1 ? setStep({ kind: 'results', res: step.res }) : reset())}
           />
         </Card>
       </div>
@@ -235,6 +303,12 @@ export function ScanPage() {
             <MatchRow key={i} m={m} onPick={() => setStep({ kind: 'review', res, match: m })} />
           ))}
         </div>
+        <TitleSearch
+          key={res.barcode}
+          res={res}
+          initialType={type || res.parsedTitle?.type || (res.kind === 'isbn13' || res.kind === 'isbn10' ? 'book' : 'movie')}
+          onPick={(match) => setStep({ kind: 'review', res, match })}
+        />
         <Button variant={res.matches.length ? 'secondary' : 'primary'} className="w-full py-3" onClick={() => setStep({ kind: 'review', res, match: null })}>
           {res.matches.length ? 'None of these: enter manually' : 'Enter manually'}
         </Button>
