@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { openDb, runMigrations } from '../src/db/index.js';
 import { getAllSettings, updateSettings } from '../src/domain/settings.js';
-import { discogs } from '../src/providers/discogs.js';
+import { discogs, discogsFormat } from '../src/providers/discogs.js';
 import { googlebooks } from '../src/providers/googlebooks.js';
 import { HttpClient } from '../src/providers/http.js';
 import { igdb, resetIgdbTokens } from '../src/providers/igdb.js';
 import { enabledProviders } from '../src/providers/index.js';
-import { musicbrainz } from '../src/providers/musicbrainz.js';
+import { mbFormat, musicbrainz } from '../src/providers/musicbrainz.js';
 import { openlibrary } from '../src/providers/openlibrary.js';
 import { tmdb } from '../src/providers/tmdb.js';
 import { providerCache } from '../src/db/schema.js';
@@ -207,5 +207,16 @@ describe('Discogs pressing order', () => {
     expect(homeRegion({ language: 'en-GB' })).toBe('GB');
     expect(homeRegion({ language: 'en', ebayMarketplace: 'EBAY_AU' })).toBe('AU');
     expect(homeRegion({})).toBe('US');
+  });
+});
+
+describe('music formats', () => {
+  it('maps concert DVDs and Blu-rays, and keeps a CD with a bonus DVD a CD', () => {
+    expect(discogsFormat(['DVD'], ['DVD-Video', 'Multichannel', 'NTSC'])).toBe('dvd');
+    expect(discogsFormat(['Blu-ray'], ['Concert Film'])).toBe('bluray');
+    expect(discogsFormat(['CD', 'DVD'], ['Album'])).toBe('cd');
+    expect(mbFormat(['DVD-Video'])).toBe('dvd');
+    expect(mbFormat(['Blu-ray'])).toBe('bluray');
+    expect(mbFormat(['CD', 'DVD-Video'])).toBe('cd');
   });
 });

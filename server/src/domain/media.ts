@@ -10,7 +10,8 @@ const VIDEO_FORMATS = ['4k_uhd', 'bluray', 'bluray_3d', 'dvd', 'hd_dvd', 'vhs', 
 export const FORMATS = {
   movie: VIDEO_FORMATS,
   tv: VIDEO_FORMATS,
-  music: ['vinyl_lp', 'vinyl_ep', 'vinyl_7', 'vinyl_10', 'vinyl_12', 'cd', 'cassette', 'minidisc'],
+  // DVD and Blu-ray cover concert films and music video discs, which Discogs lists as music.
+  music: ['vinyl_lp', 'vinyl_ep', 'vinyl_7', 'vinyl_10', 'vinyl_12', 'cd', 'cassette', 'minidisc', 'dvd', 'bluray'],
   book: ['hardcover', 'paperback', 'mass_market'],
   manga: ['tankobon', 'omnibus', 'box_set'],
   comic: ['single_issue', 'trade_paperback', 'hardcover', 'omnibus'],

@@ -32,6 +32,8 @@ export function mbFormat(formats: (string | null | undefined)[]): string | null 
   if (f.some((s) => s.startsWith('10"'))) return 'vinyl_10';
   if (f.some((s) => s.startsWith('12"'))) return 'vinyl_12';
   if (f.some((s) => s.includes('vinyl'))) return 'vinyl_lp';
+  if (f.some((s) => s.includes('blu-ray'))) return 'bluray';
+  if (f.some((s) => s.startsWith('dvd'))) return 'dvd';
   return null;
 }
 
