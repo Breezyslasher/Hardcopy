@@ -79,6 +79,13 @@ See [providers.md](providers.md) for the resolution chain.
   to that volume's own title. Open Library gives a whole series one work id,
   so volumes saved before this was handled may share a title.
 
+- `GET /covers?url=…` returns a cover image, downloaded once from known cover
+  sources (Open Library, Google Books, TMDB, Discogs, Cover Art Archive, IGDB,
+  Blu-ray.com) and kept in `covers/` in the data volume. Other hosts, and
+  images that cannot be fetched, answer with a redirect to the original URL.
+  Google Books covers are fetched at their largest size. Clients should load
+  every `coverUrl` through this endpoint.
+
 ## Values
 
 Values are stored as an append-only history of price points (`source`,

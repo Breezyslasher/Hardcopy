@@ -8,6 +8,8 @@ export const NO_RATE_LIMITS = Object.fromEntries(Object.keys(RATE_LIMITS).map((k
 
 export interface AppTestOptions {
   fetch?: FetchLike;
+  /** Data volume for tests that write files (e.g. cached covers). */
+  dataDir?: string;
 }
 
 export const config: ServerConfig = {
@@ -24,7 +26,7 @@ export async function makeApp(opts: AppTestOptions = {}): Promise<FastifyInstanc
   runMigrations(db);
   return buildApp({
     db,
-    config,
+    config: opts.dataDir ? { ...config, dataDir: opts.dataDir } : config,
     sessionSecret: 'test-secret-'.padEnd(48, 'x'),
     // Tests never reach the network: an unexpected request fails loudly.
     fetch: opts.fetch ?? (async (url) => { throw new Error(`unexpected network call: ${url}`); }),

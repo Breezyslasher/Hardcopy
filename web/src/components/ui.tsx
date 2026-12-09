@@ -104,7 +104,10 @@ export function Cover({
   className?: string;
 }) {
   const [step, setStep] = useState(0);
-  const sources = [src, fallback].filter((u, i, a): u is string => !!u && a.indexOf(u) === i);
+  const sources = [src, fallback]
+    .filter((u, i, a): u is string => !!u && a.indexOf(u) === i)
+    // Loaded through the server's cover cache (it redirects to the original for hosts it does not cache).
+    .map((u) => (/^https?:\/\//i.test(u) ? `/api/v1/covers?url=${encodeURIComponent(u)}` : u));
   const current = sources[step];
   // Music is square. Game boxes vary (DVD-style, Switch, jewel case), so games keep the
   // image's own proportions, never cropped. Everything else is poster-shaped.

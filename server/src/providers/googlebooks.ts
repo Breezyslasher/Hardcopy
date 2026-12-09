@@ -22,12 +22,30 @@ interface Volume {
   };
 }
 
+/**
+ * Google's API thumbnails are 128 px wide. The same image URL with
+ * `fife=w800-h1200` returns the largest size Google has, up to 800 px (zoom=0
+ * instead often returns an "image not available" placeholder).
+ */
+export function largeGoogleCover(url: string | null): string | null {
+  if (!url) return null;
+  try {
+    const u = new URL(url.replace(/^http:/, 'https:'));
+    if (u.hostname !== 'books.google.com' || !u.pathname.startsWith('/books/content')) return u.toString();
+    u.searchParams.delete('edge');
+    u.searchParams.set('fife', 'w800-h1200');
+    return u.toString();
+  } catch {
+    return url;
+  }
+}
+
 function toCandidate(v: Volume, opts: SearchOptions, barcode?: string): Candidate {
   const i = v.volumeInfo;
   // Barcode scans guess comic / manga from the publisher and categories; searches use the chosen type.
   const type = barcode ? guessBookType(opts.type, { publishers: [i.publisher], subjects: i.categories }) : bookType(opts.type);
   const ids = Object.fromEntries((i.industryIdentifiers ?? []).map((x) => [x.type, x.identifier]));
-  const img = i.imageLinks?.thumbnail?.replace(/^http:/, 'https:') ?? null;
+  const img = largeGoogleCover(i.imageLinks?.thumbnail ?? null);
   return {
     source: 'googlebooks',
     sourceId: v.id,

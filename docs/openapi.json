@@ -7571,6 +7571,32 @@
           }
         }
       }
+    },
+    "/api/v1/covers": {
+      "get": {
+        "summary": "Cover image, cached locally",
+        "tags": [
+          "covers"
+        ],
+        "description": "Returns the image at `url`, downloading it once into the data volume. Images from hosts outside the known cover sources, or that cannot be fetched, answer with a redirect to `url` itself. Google Books covers are requested at their largest size.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 2000,
+              "format": "uri"
+            },
+            "in": "query",
+            "name": "url",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
     }
   },
   "security": [
