@@ -254,7 +254,8 @@ export const editionRoutes: FastifyPluginAsyncZod = async (app) => {
         summary: "Find a missing cover by the edition's barcode",
         description:
           'Looks the edition barcode up in the remote metadata sources (skipping the local barcode cache) and ' +
-          "stores the first cover found on the edition, and on the work when it has none. Returns the edition and whether a cover was found.",
+          "stores the first edition cover found (for movies and TV, the case art) on the edition, and on the work when it has none. " +
+          'A work-level image such as a film poster is only used when the work has no cover. Returns the edition and whether a cover was found.',
         params: IdParam,
         response: { 200: z.object({ found: z.boolean(), edition: Edition }), 400: ErrorResponse, 404: ErrorResponse },
       },
@@ -270,9 +271,11 @@ export const editionRoutes: FastifyPluginAsyncZod = async (app) => {
         existing.barcode,
         { type: work.type as MediaType, remoteOnly: true },
       );
-      const cover = res.matches
-        .map((m) => m.candidate.edition?.coverUrl ?? m.candidate.work.coverUrl)
-        .find((u): u is string => !!u);
+      // Prefer the edition's own art (a disc case, a book cover); a work-level image (a film
+      // poster) only fills in when the work has no cover at all.
+      const editionCover = res.matches.map((m) => m.candidate.edition?.coverUrl).find((u): u is string => !!u);
+      const workCover = work.coverUrl ? undefined : res.matches.map((m) => m.candidate.work.coverUrl).find((u): u is string => !!u);
+      const cover = editionCover ?? workCover;
       if (!cover) return { found: false, edition: existing };
       const now = new Date().toISOString();
       const row = db.transaction((tx) => {

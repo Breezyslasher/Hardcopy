@@ -3,7 +3,7 @@ import { type FormEvent, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { api, type BarcodeMatch, type BarcodeResolution, type Candidate, errorMessage, type MediaType, unwrap } from '../api/client';
 import { ItemForm, type SavedResult } from '../components/ItemForm';
-import { Badge, Button, Card, Cover, ErrorText, Input, PageHeader, Spinner, cx } from '../components/ui';
+import { Badge, Button, Card, EditionCover, ErrorText, Input, PageHeader, Spinner, cx } from '../components/ui';
 import { MEDIA_TYPES, formatLabel, sourceLabel } from '../lib/labels';
 import { Scanner, decodeImageFile } from '../scan/Scanner';
 
@@ -26,7 +26,7 @@ function MatchRow({ m, onPick }: { m: BarcodeMatch; onPick: () => void }) {
   const details = (e.details ?? {}) as Record<string, unknown>;
   return (
     <button type="button" onClick={onPick} className="flex w-full gap-3 rounded-xl border border-neutral-800 bg-neutral-900/60 p-3 text-left hover:border-neutral-600">
-      <Cover src={c.work.coverUrl ?? e.coverUrl} alt={c.work.title} type={c.work.type} className="w-14 shrink-0" />
+      <EditionCover editionCover={e.coverUrl} workCover={c.work.coverUrl} alt={c.work.title} type={c.work.type} band={false} className="w-14 shrink-0" />
       <div className="min-w-0 flex-1 space-y-0.5">
         <div className="flex flex-wrap items-center gap-1">
           <Badge tone={m.source === 'local' ? 'good' : 'neutral'}>{sourceLabel(m.source)}</Badge>

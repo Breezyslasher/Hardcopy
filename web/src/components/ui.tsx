@@ -111,8 +111,10 @@ export function Cover({
   const current = sources[step];
   // Music is square. Game boxes vary (DVD-style, Switch, jewel case), so games keep the
   // image's own proportions, never cropped. Everything else is poster-shaped.
-  const shape = type === 'music' ? 'aspect-square' : type === 'game' ? 'max-h-full object-contain' : 'aspect-[2/3]';
-  const placeholderShape = type === 'music' ? 'aspect-square' : 'aspect-[2/3]';
+  // Movies and TV use the proportions of a disc case (about 4:5), so case art fits uncropped.
+  const shape =
+    type === 'music' ? 'aspect-square' : type === 'game' ? 'max-h-full object-contain' : isVideo(type) ? 'aspect-[4/5]' : 'aspect-[2/3]';
+  const placeholderShape = type === 'music' ? 'aspect-square' : isVideo(type) ? 'aspect-[4/5]' : 'aspect-[2/3]';
   if (!current) {
     return (
       <div className={cx('flex items-center justify-center rounded-md bg-neutral-800 p-2 text-center text-xs text-neutral-500', placeholderShape, className)}>
@@ -130,6 +132,64 @@ export function Cover({
       onError={() => setStep((n) => n + 1)}
       className={cx('rounded-md', type === 'game' ? '' : 'bg-neutral-800 object-cover', shape, className)}
     />
+  );
+}
+
+const isVideo = (type?: string) => type === 'movie' || type === 'tv';
+
+/** The format band across the top of a disc case, in each format's usual colors. */
+const CASE_BANDS: Record<string, { label: string; className: string }> = {
+  '4k_uhd': { label: '4K ULTRA HD', className: 'bg-black text-white' },
+  bluray: { label: 'BLU-RAY', className: 'bg-[#0b5cb8] text-white' },
+  bluray_3d: { label: 'BLU-RAY 3D', className: 'bg-[#0b5cb8] text-white' },
+  dvd: { label: 'DVD', className: 'bg-neutral-950 text-white' },
+  hd_dvd: { label: 'HD DVD', className: 'bg-[#b3121f] text-white' },
+  vhs: { label: 'VHS', className: 'bg-neutral-950 text-white' },
+  laserdisc: { label: 'LASERDISC', className: 'bg-neutral-950 text-white' },
+  umd: { label: 'UMD', className: 'bg-neutral-950 text-white' },
+};
+
+/**
+ * Cover for an owned edition. The edition's own art (a disc case, a book cover) comes
+ * first, the work's image (a film poster) behind it. Movies and TV that only have a
+ * poster get a case-style band with the format across the top, so a shelf shows which
+ * edition each one is; real case art already shows that and is left as it is.
+ */
+export function EditionCover({
+  editionCover,
+  workCover,
+  format,
+  type,
+  alt,
+  className,
+  band = true,
+}: {
+  editionCover?: string | null;
+  workCover?: string | null;
+  format?: string | null;
+  type?: string;
+  alt: string;
+  className?: string;
+  /** Off for tiny thumbnails, where the label would not be readable. */
+  band?: boolean;
+}) {
+  const cover = <Cover src={editionCover ?? workCover} fallback={workCover} alt={alt} type={type} className={isVideo(type) ? 'w-full' : className} />;
+  if (!isVideo(type)) return cover;
+  const caseBand = band && !editionCover && format ? CASE_BANDS[format] : undefined;
+  return (
+    <div className={cx('relative overflow-hidden rounded-md ring-1 ring-white/10', className)}>
+      {cover}
+      {caseBand && (
+        <div
+          className={cx(
+            'pointer-events-none absolute inset-x-0 top-0 flex h-[9%] min-h-3 items-center justify-center text-[0.55rem] leading-none font-bold tracking-widest sm:text-[0.65rem]',
+            caseBand.className,
+          )}
+        >
+          {caseBand.label}
+        </div>
+      )}
+    </div>
   );
 }
 

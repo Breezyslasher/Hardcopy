@@ -4,7 +4,7 @@ import { api, type Candidate, errorMessage, type MediaType, unwrap } from '../ap
 import { MEDIA_TYPES, formatLabel, sourceLabel } from '../lib/labels';
 import { useEnums } from '../lib/useEnums';
 import { type CopyState, FullCopyFields, QuickCopyFields, copyBody, emptyCopy } from './CopyFields';
-import { Badge, Button, Cover, ErrorText, Field, Input, Select } from './ui';
+import { Badge, Button, EditionCover, ErrorText, Field, Input, Select } from './ui';
 
 export interface SavedResult {
   copyId: number | null;
@@ -167,7 +167,14 @@ export function ItemForm({ candidate, editionId, barcode, source, confidence, ex
       }}
     >
       <div className="flex gap-4">
-        <Cover src={work.coverUrl || ed.coverUrl} alt={work.title} type={work.type} className="w-24 shrink-0 sm:w-28" />
+        <EditionCover
+          editionCover={ed.coverUrl}
+          workCover={work.coverUrl || null}
+          format={ed.format}
+          alt={work.title}
+          type={work.type}
+          className="w-24 shrink-0 sm:w-28"
+        />
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap gap-1">
             <Badge tone={source === 'local' ? 'good' : 'neutral'}>{sourceLabel(source)}</Badge>
