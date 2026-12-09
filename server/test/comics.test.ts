@@ -121,6 +121,36 @@ describe('comic barcodes', () => {
     });
   });
 
+  it('finds a trade paperback by title when the product name mixes in creators and stray words', async () => {
+    await start([
+      { match: ['metron.cloud/api/issue/?'], body: { count: 0, results: [] } },
+      { match: ['upcitemdb.com'], body: { code: 'OK', total: 1, items: [{ upc: UPC, title: 'Fake Hero Shop The Long Night Sc Ann Writer 1st Printing' }] } },
+      {
+        match: ['openlibrary.org/search.json', 'q=Fake+Hero+The+Long+Night+Ann+Writer&'],
+        body: {
+          docs: [
+            { key: '/works/OL900001W', title: 'The Long Night', author_name: ['Ann Writer', 'Bo Artist'], first_publish_year: 1999, cover_i: 900001 },
+            { key: '/works/OL900002W', title: 'Fake Hero', author_name: ['Other Person'], first_publish_year: 1996 },
+          ],
+        },
+      },
+      { match: ['openlibrary.org/search.json'], body: { docs: [] } },
+    ]);
+    const r = await scan(UPC);
+    expect(r.issueNeeded).toBe(false);
+    expect(r.matches).toHaveLength(1);
+    expect(r.matches[0]).toMatchObject({
+      source: 'openlibrary',
+      candidate: {
+        work: { type: 'comic', title: 'The Long Night', creators: ['Ann Writer', 'Bo Artist'], year: 1999 },
+        edition: { format: 'trade_paperback', barcode: UPC, editionName: '1st Printing', coverUrl: expect.stringContaining('900001') },
+      },
+    });
+    expect(r.matches[0].confidence).toBeLessThan(0.85);
+    // Full name, then without "Fake", "Hero", "Shop": stops at the first query that fits.
+    expect(calls.filter((x) => x.url.includes('openlibrary.org/search.json'))).toHaveLength(4);
+  });
+
   it('trusts a saved barcode for a collected edition', async () => {
     await start([SERIES]);
     const w = (await c.req('POST', '/works', { type: 'comic', title: 'Fake Hero Vol. 1' })).json();
