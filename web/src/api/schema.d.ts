@@ -1976,7 +1976,7 @@ export interface paths {
         };
         /**
          * Search remote metadata sources
-         * @description Queries every configured provider for the type (or only `provider`) and returns candidates to pre-fill a work and edition. A failing provider is reported in `errors` and skipped. When `q` is a link to an item on a source (a MusicBrainz or Discogs release, a TMDB movie or show, an Open Library work or a Google Books volume), that item is fetched directly and returned alone.
+         * @description Queries every configured provider for the type (or only `provider`) and returns candidates to pre-fill a work and edition. A failing provider is reported in `errors` and skipped. When `q` is a link to an item on a source (a MusicBrainz or Discogs release, a TMDB movie or show, an Open Library work, a Google Books volume, or a Blu-ray.com disc when that unofficial provider is enabled), that item is fetched directly and returned alone.
          */
         get: {
             parameters: {

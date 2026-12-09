@@ -296,6 +296,52 @@ describe('blu-ray.com provider', () => {
     expect(saved.statusCode, saved.body).toBe(201);
   });
 
+  it('opens a pasted Blu-ray.com link through product detail', async () => {
+    // Shape of a live products/get.php answer for a TV season on DVD (values made up).
+    await start(
+      [
+        {
+          match: ['products/get.php', 'productid=7700', 'categoryid=21'],
+          body: {
+            result: 'getproduct',
+            version: '0.1',
+            item: {
+              categoryid: '21',
+              pid: '7700',
+              gpid: '7701',
+              title: 'Test Show: The Complete First Season',
+              studio: 'Fake Studios',
+              countrycode: 'US',
+              year: '2009-2010',
+              releasetimestamp: '1285041600',
+              url: 'https://www.blu-ray.com/link/mobile.php?t=1&url=https%3A%2F%2Fwww.blu-ray.com%2Fdvd%2FTest-Show-The-Complete-First-Season-DVD%2F7700%2F',
+              coverurl0: 'https://images.example.com/movies/dvdcovers/7700_medium.jpg',
+            },
+          },
+        },
+      ],
+      { blurayComEnabled: true, blurayComSecret: SECRET },
+    );
+    const url = encodeURIComponent('https://www.blu-ray.com/dvd/Test-Show-The-Complete-First-Season-DVD/7700/');
+    const s = (await c.req('GET', `/lookup/search?q=${url}&type=movie`)).json();
+    expect(s.errors).toEqual([]);
+    expect(s.results).toHaveLength(1);
+    expect(s.results[0]).toMatchObject({
+      source: 'bluray_com',
+      url: 'https://www.blu-ray.com/dvd/Test-Show-The-Complete-First-Season-DVD/7700/',
+      work: { type: 'tv', title: 'Test Show', year: 2009 },
+      edition: {
+        format: 'dvd',
+        editionName: 'The Complete First Season',
+        releaseDate: '2010-09-21',
+        coverUrl: 'https://images.example.com/movies/dvdcovers/7700_front.jpg',
+        details: { seasons: [1] },
+      },
+    });
+    // One request: no barcode lookup or search ran.
+    expect(calls.filter((x) => x.url.includes('blu-ray.com'))).toHaveLength(1);
+  });
+
   it('says in the error that the failing lookup was signed in', async () => {
     const json = (b: unknown) => new Response(JSON.stringify(b), { status: 200, headers: { 'content-type': 'application/json' } });
     const fetch = async (url: string) => {

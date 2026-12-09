@@ -80,6 +80,8 @@ describe('parseSourceLink', () => {
     ['https://www.themoviedb.org/tv/1396-fake-show', { provider: 'tmdb', id: 'tv/1396' }],
     ['themoviedb.org/movie/603', { provider: 'tmdb', id: 'movie/603' }],
     ['https://openlibrary.org/works/OL45804W/Fake_Title', { provider: 'openlibrary', id: 'OL45804W' }],
+    ['https://www.blu-ray.com/movies/Fake-Movie-4K-Blu-ray/292578/', { provider: 'bluray_com', id: '292578/7' }],
+    ['https://www.blu-ray.com/dvd/Fake-Show-The-Complete-First-Season-DVD/13783/#Review', { provider: 'bluray_com', id: '13783/21' }],
     ['https://books.google.com/books?id=abcDEF123&hl=en', { provider: 'googlebooks', id: 'abcDEF123' }],
     ['https://www.google.com/books/edition/Fake_Title/abcDEF123?hl=en', { provider: 'googlebooks', id: 'abcDEF123' }],
   ])('%s', (url, expected) => expect(parseSourceLink(url)).toEqual(expected));

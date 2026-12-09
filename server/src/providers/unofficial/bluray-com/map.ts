@@ -82,6 +82,18 @@ export function frontCover(url: string | undefined | null): string | null {
   return url.replace(/(\/(?:dvd)?covers\/\d+)_(?:small|medium|large)\.jpg$/, '$1_front.jpg');
 }
 
+/** Product detail links through a redirect (`…/link/mobile.php?t=…&url=<page>`); keep the page itself. */
+export function pageUrl(url: string | undefined | null): string | null {
+  if (!url) return null;
+  try {
+    const u = new URL(url);
+    const inner = /\/link\/[\w.]+\.php$/.test(u.pathname) ? u.searchParams.get('url') : null;
+    return inner && /^https:\/\/(www\.)?blu-ray\.com\//.test(inner) ? inner : url;
+  } catch {
+    return url;
+  }
+}
+
 const steelbookLike = (text: string) => /steel\s*book/i.test(text);
 const digibookLike = (text: string) => /digi\s*book|digipack|digipak/i.test(text);
 
@@ -97,7 +109,7 @@ function baseRelease(item: BlurayItem, upc: string | null): BlurayRelease {
   const discs = num(item.numdiscs);
   return {
     id,
-    url: item.url ?? null,
+    url: pageUrl(item.url),
     title,
     year: parseYear(item.year),
     format: formatFromRelease(item),
