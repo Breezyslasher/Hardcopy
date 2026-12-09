@@ -127,7 +127,7 @@ export function Scanner({ onDetected }: { onDetected: (code: string) => void }) 
       if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
         setState({
           kind: 'unavailable',
-          reason: 'Live camera scanning needs HTTPS (or localhost). Use “Take photo” or type the barcode instead.',
+          reason: 'Live camera scanning needs HTTPS (or localhost). Choose a photo or type the barcode instead.',
         });
         return;
       }
@@ -137,7 +137,14 @@ export function Scanner({ onDetected }: { onDetected: (code: string) => void }) 
           audio: false,
         });
       } catch (err) {
-        setState({ kind: 'unavailable', reason: `Camera not available: ${(err as Error).message}` });
+        const name = (err as Error).name;
+        const reason =
+          name === 'NotFoundError' || name === 'OverconstrainedError'
+            ? 'No camera found on this device. Choose a photo of the barcode or type the number below. On a phone, open this page there to scan live.'
+            : name === 'NotAllowedError'
+              ? 'Camera access was blocked. Allow the camera for this site in the browser settings, or choose a photo or type the number below.'
+              : `Camera not available: ${(err as Error).message}`;
+        setState({ kind: 'unavailable', reason });
         return;
       }
       if (stopped) return stream.getTracks().forEach((t) => t.stop());

@@ -43,7 +43,7 @@ environment override is in [`docker/docker-compose.yml`](docker/docker-compose.y
 ### Scanning barcodes
 
 Browsers only allow **live camera** access on HTTPS (or `localhost`). On plain
-`http://<server>:8080` the Scan page still works with **Take photo** (your phone's
+`http://<server>:8080` the Scan page still works with **Take or choose a photo** (your phone's
 camera app takes a picture and Hardcopy reads the barcode from it) or by typing
 the number. For live scanning, put Hardcopy behind an HTTPS reverse proxy (for
 example Nginx Proxy Manager, Caddy or Traefik on OpenMediaVault) and set
