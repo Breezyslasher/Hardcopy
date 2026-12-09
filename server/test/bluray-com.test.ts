@@ -219,6 +219,22 @@ describe('blu-ray.com provider', () => {
     resetBluraySessions();
   }, 20_000); // four requests at the 2 s minimum spacing
 
+  it('says in the error that the failing lookup was signed in', async () => {
+    const json = (b: unknown) => new Response(JSON.stringify(b), { status: 200, headers: { 'content-type': 'application/json' } });
+    const fetch = async (url: string) => {
+      if (url.includes('userauth.php')) return json({ session: 'fake-session', userid: '12345' });
+      if (url.includes('querygtin.php')) return json({ result: 'querygtin', error: '8' });
+      return new Response('{"message":"nf"}', { status: 404 });
+    };
+    resetBluraySessions();
+    c = await makeClient({ fetch });
+    await c.req('PATCH', '/settings', { blurayComEnabled: true, blurayComSecret: SECRET, blurayComUsername: 'fake-user', blurayComPassword: 'fake-password' });
+    const r = (await c.req('GET', '/barcode/085391163926?type=movie')).json();
+    expect(r.errors[0].message).toBe('bluray_com: api error 8 {"result":"querygtin"} [signed in as user 12345, session sent]');
+    expect(r.errors[0].message).not.toContain('fake-session');
+    resetBluraySessions();
+  }, 10_000);
+
   it('falls through to the UPC chain when the API errors', async () => {
     await start(
       [

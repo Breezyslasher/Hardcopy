@@ -102,7 +102,7 @@ export class BlurayApiError extends ProviderError {
  * Sessions by account, kept in memory only: a restart costs one login. The
  * session token is never logged or stored in the database.
  */
-const sessions = new Map<string, string>();
+const sessions = new Map<string, { session: string; userid: number }>();
 export function resetBluraySessions() {
   sessions.clear();
 }
@@ -131,7 +131,7 @@ async function login(ctx: ProviderContext): Promise<string> {
   }
   const session = typeof body.session === 'string' ? body.session : '';
   if (!session || !(Number(body.userid) > 0)) throw new ProviderError('bluray_com', 'login failed: no session in the response');
-  sessions.set(acct.username, session);
+  sessions.set(acct.username, { session, userid: Number(body.userid) });
   return session;
 }
 
@@ -141,18 +141,25 @@ async function login(ctx: ProviderContext): Promise<string> {
  */
 async function signedGet(ctx: ProviderContext, path: string, params: Record<string, string>): Promise<ApiResult> {
   const acct = account(ctx);
-  let session = acct ? sessions.get(acct.username) : undefined;
+  let session = acct ? sessions.get(acct.username)?.session : undefined;
   if (acct && !session) session = await login(ctx);
+  // Say in the error whether the request was signed in: error 8 means different things with and without a session.
+  const signedIn = (err: BlurayApiError) =>
+    new ProviderError('bluray_com', `${err.message.replace(/^bluray_com: /, '')} [signed in as user ${sessions.get(acct!.username)?.userid ?? '?'}, session sent]`);
   try {
     return await signedCall(ctx, path, session ? { ...params, session } : params);
   } catch (err) {
     if (!(err instanceof BlurayApiError)) throw err;
     if (acct && err.staleSession) {
       sessions.delete(acct.username);
-      return signedCall(ctx, path, { ...params, session: await login(ctx) });
+      try {
+        return await signedCall(ctx, path, { ...params, session: await login(ctx) });
+      } catch (retryErr) {
+        throw retryErr instanceof BlurayApiError ? signedIn(retryErr) : retryErr;
+      }
     }
     if (!acct && (err.code === '8' || err.staleSession) && path.includes('querygtin')) await login(ctx); // throws the "needs a login" message
-    throw err;
+    throw acct ? signedIn(err) : err;
   }
 }
 
