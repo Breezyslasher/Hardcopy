@@ -2,7 +2,7 @@ import { and, asc, count, desc, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { editions, works } from '../db/schema.js';
-import { MediaType } from '../domain/media.js';
+import { convertPrintEdition, isPrintType, MediaType } from '../domain/media.js';
 import { requireUser } from '../lib/auth.js';
 import { conflict, notFound } from '../lib/errors.js';
 import {
@@ -127,7 +127,10 @@ export const workRoutes: FastifyPluginAsyncZod = async (app) => {
     {
       schema: {
         tags: ['works'],
-        summary: 'Update a work. Changing the type is refused while editions exist.',
+        summary: 'Update a work',
+        description:
+          'Changing the type is refused while editions exist, except between book, comic and manga: then every edition is converted ' +
+          '(e.g. paperback to trade paperback; details fields the new type lacks are dropped).',
         params: IdParam,
         body: WorkInput.partial(),
         response: { 200: Work, 404: ErrorResponse, 409: ErrorResponse },
@@ -137,16 +140,21 @@ export const workRoutes: FastifyPluginAsyncZod = async (app) => {
       const { id } = request.params;
       const existing = db.select().from(works).where(eq(works.id, id)).get();
       if (!existing) throw notFound('Work');
-      if (request.body.type && request.body.type !== existing.type) {
-        const n = db.select({ n: count() }).from(editions).where(eq(editions.workId, id)).get()?.n ?? 0;
-        if (n > 0) throw conflict('Cannot change the type of a work that has editions');
+      const to = request.body.type;
+      const changing = to !== undefined && to !== existing.type;
+      const eds = changing ? db.select().from(editions).where(eq(editions.workId, id)).all() : [];
+      // Book, comic and manga editions are converted along with the work; other types keep the old rule.
+      if (eds.length && !(isPrintType(existing.type) && isPrintType(to!))) {
+        throw conflict('Cannot change the type of a work that has editions (only between book, comic and manga)');
       }
-      const row = db
-        .update(works)
-        .set({ ...request.body, updatedAt: new Date().toISOString() })
-        .where(eq(works.id, id))
-        .returning()
-        .get()!;
+      const now = new Date().toISOString();
+      const row = db.transaction((tx) => {
+        for (const ed of eds) {
+          const conv = convertPrintEdition(to as 'book', ed.format, (ed.details ?? {}) as Record<string, unknown>);
+          tx.update(editions).set({ format: conv.format, details: conv.details, updatedAt: now }).where(eq(editions.id, ed.id)).run();
+        }
+        return tx.update(works).set({ ...request.body, updatedAt: now }).where(eq(works.id, id)).returning().get()!;
+      });
       return toWork(row);
     },
   );

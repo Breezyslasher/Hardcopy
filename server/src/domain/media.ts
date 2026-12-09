@@ -142,3 +142,21 @@ export function validateEditionForType(
   if (errors.length) return { errors };
   return { details: parsed.data as Record<string, unknown> };
 }
+
+/** Printed types whose editions can be converted into each other (a scan filed under the wrong one). */
+export const PRINT_TYPES = ['book', 'comic', 'manga'] as const;
+type PrintType = (typeof PRINT_TYPES)[number];
+export const isPrintType = (t: string): t is PrintType => (PRINT_TYPES as readonly string[]).includes(t);
+
+const FORMAT_CONVERSION: Record<PrintType, (format: string) => string> = {
+  book: (f) => (f === 'hardcover' || f === 'omnibus' ? 'hardcover' : f === 'mass_market' ? 'mass_market' : 'paperback'),
+  comic: (f) => (f === 'hardcover' ? 'hardcover' : f === 'omnibus' || f === 'box_set' ? 'omnibus' : f === 'single_issue' ? 'single_issue' : 'trade_paperback'),
+  manga: (f) => (f === 'omnibus' ? 'omnibus' : f === 'box_set' ? 'box_set' : 'tankobon'),
+};
+
+/** Converts an edition's format and details between book, comic and manga, keeping the fields both share. */
+export function convertPrintEdition(to: PrintType, format: string, details: Record<string, unknown>) {
+  const shape = (EditionDetails[to] as z.ZodObject).shape as Record<string, unknown>;
+  const kept = Object.fromEntries(Object.entries(details ?? {}).filter(([k]) => k in shape));
+  return { format: FORMAT_CONVERSION[to](format), details: kept };
+}

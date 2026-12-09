@@ -1,4 +1,4 @@
-import { bookFormat, bookType, isbnDetails } from './books-common.js';
+import { bookFormat, bookType, guessBookType, isbnDetails } from './books-common.js';
 import type { Candidate, MetadataProvider } from './types.js';
 import { compact, ids, isoDate, yearOf } from './types.js';
 
@@ -20,6 +20,7 @@ interface Details {
   covers?: number[];
   languages?: { key: string }[];
   series?: string[];
+  subjects?: (string | { name?: string })[];
 }
 
 interface SearchDoc {
@@ -49,7 +50,6 @@ export const openlibrary: MetadataProvider = {
   isEnabled: () => true,
 
   async lookupBarcode(ctx, isbn, opts) {
-    const type = bookType(opts.type);
     const key = `ISBN:${isbn}`;
     const res = await ctx.http.json<Record<string, { details: Details }>>(
       'openlibrary',
@@ -57,6 +57,10 @@ export const openlibrary: MetadataProvider = {
     );
     const d = res?.[key]?.details;
     if (!d) return [];
+    const type = guessBookType(opts.type, {
+      publishers: d.publishers,
+      subjects: (d.subjects ?? []).map((x) => (typeof x === 'string' ? x : x.name)),
+    });
     const olWork = workId(d.works?.[0]?.key);
     const title = d.subtitle ? `${d.title}: ${d.subtitle}` : d.title;
     const img = cover(d.covers?.[0]);

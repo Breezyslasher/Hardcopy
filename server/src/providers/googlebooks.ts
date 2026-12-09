@@ -1,4 +1,4 @@
-import { bookType, isbnDetails } from './books-common.js';
+import { bookType, guessBookType, isbnDetails } from './books-common.js';
 import type { Candidate, MetadataProvider, ProviderContext, SearchOptions } from './types.js';
 import { compact, ids as idMap, isoDate, yearOf } from './types.js';
 
@@ -17,13 +17,15 @@ interface Volume {
     description?: string;
     industryIdentifiers?: { type: string; identifier: string }[];
     imageLinks?: { thumbnail?: string; smallThumbnail?: string };
+    categories?: string[];
     infoLink?: string;
   };
 }
 
 function toCandidate(v: Volume, opts: SearchOptions, barcode?: string): Candidate {
-  const type = bookType(opts.type);
   const i = v.volumeInfo;
+  // Barcode scans guess comic / manga from the publisher and categories; searches use the chosen type.
+  const type = barcode ? guessBookType(opts.type, { publishers: [i.publisher], subjects: i.categories }) : bookType(opts.type);
   const ids = Object.fromEntries((i.industryIdentifiers ?? []).map((x) => [x.type, x.identifier]));
   const img = i.imageLinks?.thumbnail?.replace(/^http:/, 'https:') ?? null;
   return {

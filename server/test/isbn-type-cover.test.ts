@@ -1,0 +1,121 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { guessBookType } from '../src/providers/books-common.js';
+import { type Call, fakeFetch, type Route } from './fake-fetch.js';
+import { type Client, makeClient } from './helpers.js';
+
+let c: Client;
+let calls: Call[];
+afterEach(async () => {
+  await c?.app.close();
+});
+
+const ISBN = '9780000000057';
+const olBody = (details: object) => ({ [`ISBN:${ISBN}`]: { details: { key: '/books/OL900001M', works: [{ key: '/works/OL900001W' }], ...details } } });
+const gbBody = (info: object) => ({
+  totalItems: 1,
+  items: [{ id: 'fakeGB1', volumeInfo: { industryIdentifiers: [{ type: 'ISBN_13', identifier: ISBN }], ...info } }],
+});
+
+async function scan(routes: Route[], query = '') {
+  const fake = fakeFetch(routes);
+  calls = fake.calls;
+  c = await makeClient({ fetch: fake.fetch });
+  const res = await c.req('GET', `/barcode/${ISBN}${query}`);
+  expect(res.statusCode, res.body).toBe(200);
+  return res.json();
+}
+
+describe('ISBN scans of comics and manga', () => {
+  it('files a DC collection as a comic and takes the cover from Google Books', async () => {
+    const r = await scan([
+      { match: ['openlibrary.org/api/books'], body: olBody({ title: 'Test Comic', subtitle: 'Compact Edition', publishers: ['DC Comics'], physical_format: 'Paperback' }) },
+      {
+        match: ['googleapis.com/books'],
+        body: gbBody({ title: 'Test Comic', publisher: 'DC Comics', categories: ['Comics & Graphic Novels'], imageLinks: { thumbnail: 'http://books.google.com/fake-cover.jpg' } }),
+      },
+    ]);
+    expect(r.status).toBe('confident');
+    expect(r.matches[0]).toMatchObject({
+      source: 'openlibrary',
+      candidate: {
+        work: { type: 'comic', title: 'Test Comic: Compact Edition', coverUrl: 'https://books.google.com/fake-cover.jpg' },
+        edition: { format: 'trade_paperback', publisher: 'DC Comics', coverUrl: 'https://books.google.com/fake-cover.jpg', details: { isbn13: ISBN } },
+      },
+    });
+  });
+
+  it('takes the comic type from Google Books when Open Library has no hint of it', async () => {
+    const r = await scan([
+      { match: ['openlibrary.org/api/books'], body: olBody({ title: 'Test Comic', publishers: ['Unknown Press'] }) },
+      { match: ['googleapis.com/books'], body: gbBody({ title: 'Test Comic', categories: ['Comics & Graphic Novels / Superheroes'], imageLinks: { thumbnail: 'https://books.google.com/c.jpg' } }) },
+    ]);
+    expect(r.matches[0].candidate.work.type).toBe('comic');
+    expect(r.matches[0].candidate.edition.details).not.toHaveProperty('isbn10');
+  });
+
+  it('does not ask Google Books when Open Library already has a cover', async () => {
+    const r = await scan([{ match: ['openlibrary.org/api/books'], body: olBody({ title: 'Test Manga 1', publishers: ['VIZ Media, LLC'], covers: [123] }) }]);
+    expect(r.matches[0].candidate.work).toMatchObject({ type: 'manga', coverUrl: 'https://covers.openlibrary.org/b/id/123-L.jpg' });
+    expect(calls.some((x) => x.url.includes('googleapis'))).toBe(false);
+  });
+
+  it('keeps the type chosen on the scan screen', async () => {
+    const r = await scan([{ match: ['openlibrary.org/api/books'], body: olBody({ title: 'Test Comic', publishers: ['DC Comics'], covers: [5] }) }], '?type=book');
+    expect(r.matches[0].candidate.work.type).toBe('book');
+  });
+
+  it('plain books stay books', async () => {
+    const r = await scan([{ match: ['openlibrary.org/api/books'], body: olBody({ title: 'Test Novel', publishers: ['Fake House'], covers: [9] }) }]);
+    expect(r.matches[0].candidate.work.type).toBe('book');
+  });
+});
+
+describe('guessBookType', () => {
+  it.each([
+    [{ publishers: ['DC Comics'] }, 'comic'],
+    [{ publishers: ['Marvel Worldwide, Inc.'] }, 'comic'],
+    [{ publishers: ['Image Comics'] }, 'comic'],
+    [{ publishers: ['Kodansha Comics'] }, 'manga'],
+    [{ publishers: ['Yen Press'] }, 'manga'],
+    [{ subjects: ['Graphic novels', 'Fiction'] }, 'comic'],
+    [{ subjects: ['Comics & Graphic Novels / Manga / Shonen'] }, 'manga'],
+    [{ publishers: ['Penguin Books'], subjects: ['Fiction'] }, 'book'],
+    [{}, 'book'],
+  ] as const)('%j -> %s', (info, expected) => {
+    expect(guessBookType(undefined, info as never)).toBe(expected);
+  });
+});
+
+describe('changing a printed work between book, comic and manga', () => {
+  async function ok(method: string, url: string, body?: unknown, status = 200) {
+    const res = await c.req(method, url, body);
+    expect(res.statusCode, res.body).toBe(status);
+    return res.json();
+  }
+
+  it('converts every edition and keeps shared details', async () => {
+    c = await makeClient();
+    const w = await ok('POST', '/works', { type: 'book', title: 'Test Comic' }, 201);
+    const pb = await ok('POST', '/editions', { workId: w.id, format: 'paperback', details: { isbn13: ISBN, isbn10: '0000000051', pageCount: 200, language: 'en' } }, 201);
+    const hc = await ok('POST', '/editions', { workId: w.id, format: 'hardcover' }, 201);
+
+    expect((await ok('PATCH', `/works/${w.id}`, { type: 'comic' })).type).toBe('comic');
+    expect(await ok('GET', `/editions/${pb.id}`)).toMatchObject({ format: 'trade_paperback', details: { isbn13: ISBN, pageCount: 200 } });
+    expect((await ok('GET', `/editions/${pb.id}`)).details).not.toHaveProperty('isbn10');
+    expect((await ok('GET', `/editions/${hc.id}`)).format).toBe('hardcover');
+
+    await ok('PATCH', `/works/${w.id}`, { type: 'manga' });
+    expect((await ok('GET', `/editions/${hc.id}`)).format).toBe('tankobon');
+    // The edited format is then valid for the new type.
+    expect((await ok('PATCH', `/editions/${pb.id}`, { format: 'omnibus' })).format).toBe('omnibus');
+  });
+
+  it('still refuses other type changes while editions exist', async () => {
+    c = await makeClient();
+    const w = await ok('POST', '/works', { type: 'book', title: 'Test Book' }, 201);
+    await ok('POST', '/editions', { workId: w.id, format: 'paperback' }, 201);
+    expect((await c.req('PATCH', `/works/${w.id}`, { type: 'movie' })).statusCode).toBe(409);
+    const bare = await ok('POST', '/works', { type: 'book', title: 'No Editions' }, 201);
+    expect((await ok('PATCH', `/works/${bare.id}`, { type: 'movie' })).type).toBe('movie');
+  });
+});

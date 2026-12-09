@@ -37,3 +37,25 @@ export function isbnDetails(type: 'book' | 'manga' | 'comic', isbn13?: string, i
   if (isbn10 && type === 'book') d.isbn10 = isbn10;
   return d;
 }
+
+const MANGA_PUBLISHERS =
+  /\b(viz|kodansha|yen press|seven seas|vertical( comics| inc)?|tokyopop|square enix|denpa|ghost ship|one peace|shueisha|shogakukan|airship|kaiten|dark horse manga|del rey manga)\b/i;
+const COMIC_PUBLISHERS =
+  /\b(dc comics|dc books|dc$|marvel|image comics|dark horse|idw|boom!? studios|boom! box|dynamite|oni press|titan comics|valiant|archie comics|fantagraphics|drawn (&|and) quarterly|top shelf|vertigo|wildstorm|aftershock|mad cave|ablaze|humanoids|rebellion|2000 ?ad|skybound|ahoy comics|vault comics)\b/i;
+
+/**
+ * Book, comic or manga for an ISBN result. An explicit type from the caller
+ * wins; otherwise publisher and subject / category tags decide, so a scanned
+ * DC or Viz collection is not filed as a plain book.
+ */
+export function guessBookType(
+  hint: MediaType | undefined,
+  info: { publishers?: (string | null | undefined)[]; subjects?: (string | null | undefined)[] },
+): 'book' | 'manga' | 'comic' {
+  if (hint) return bookType(hint);
+  const subjects = (info.subjects ?? []).filter(Boolean).join(' | ').toLowerCase();
+  const publishers = (info.publishers ?? []).filter(Boolean).map((p) => p!.trim());
+  if (/\bmanga\b/.test(subjects) || publishers.some((p) => MANGA_PUBLISHERS.test(p))) return 'manga';
+  if (/\bcomic|graphic novel/.test(subjects) || publishers.some((p) => COMIC_PUBLISHERS.test(p))) return 'comic';
+  return 'book';
+}

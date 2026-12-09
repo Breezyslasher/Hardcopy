@@ -154,16 +154,37 @@ export function localMatches(db: Db, info: BarcodeInfo): BarcodeMatch[] {
   ];
 }
 
+const coverOf = (c: Candidate) => c.edition?.coverUrl ?? c.work.coverUrl ?? null;
+
 async function isbnChain(run: Run, isbn: string, type: MediaType | undefined) {
+  // ISBN identifies the edition, so the first source to answer is trusted. A
+  // later source is only asked when that answer has no cover, and then lends
+  // its cover (and its comic / manga type, when no type was chosen).
+  const hits: { p: MetadataProvider; c: Candidate }[] = [];
   for (const p of [openlibrary, googlebooks]) {
     if (!run.enabled(p)) continue;
+    if (hits[0] && coverOf(hits[0].c)) break;
     const found = await run.try(p.id, () => p.lookupBarcode!(run.deps.ctx, isbn, { type }), []);
-    if (found.length) {
-      // ISBN identifies the edition, so the first source to answer is trusted.
-      run.matches.push(...found.slice(0, 1).map((candidate) => ({ source: p.id, confidence: 0.95, editionId: null, candidate })));
-      return;
-    }
+    if (found[0]) hits.push({ p, c: found[0] });
   }
+  const first = hits[0];
+  if (!first) return;
+  let candidate = first.c;
+  const other = hits[1]?.c;
+  if (other && !type && candidate.work.type === 'book' && other.work.type !== 'book') {
+    // Same lookup again with the other source's type (served from cache).
+    const again = await run.try(first.p.id, () => first.p.lookupBarcode!(run.deps.ctx, isbn, { type: other.work.type }), []);
+    if (again[0]) candidate = again[0];
+  }
+  const img = coverOf(candidate) ?? (other ? coverOf(other) : null);
+  if (img && !coverOf(candidate)) {
+    candidate = {
+      ...candidate,
+      work: { ...candidate.work, coverUrl: candidate.work.coverUrl ?? img },
+      edition: candidate.edition ? { ...candidate.edition, coverUrl: img } : candidate.edition,
+    };
+  }
+  run.matches.push({ source: first.p.id, confidence: 0.95, editionId: null, candidate });
 }
 
 async function musicChain(run: Run, code: string) {
