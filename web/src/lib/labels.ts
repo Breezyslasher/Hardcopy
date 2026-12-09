@@ -76,6 +76,7 @@ export const SOURCE_LABELS: Record<string, string> = {
   discogs: 'Discogs',
   musicbrainz: 'MusicBrainz',
   openlibrary: 'Open Library',
+  metron: 'Metron',
   googlebooks: 'Google Books',
   igdb: 'IGDB',
   upcitemdb: 'UPC lookup',

@@ -54,8 +54,12 @@ export function ScanPage() {
   const fileRef = useRef<HTMLInputElement>(null);
 
   const resolve = useMutation({
-    mutationFn: (code: string) =>
-      unwrap(api.GET('/api/v1/barcode/{code}', { params: { path: { code }, query: type ? { type } : {} } })),
+    mutationFn: ({ code, issue }: { code: string; issue?: string }) =>
+      unwrap(
+        api.GET('/api/v1/barcode/{code}', {
+          params: { path: { code }, query: { ...(type ? { type } : {}), ...(issue ? { issue } : {}) } },
+        }),
+      ),
     onSuccess: (res) => {
       const top = res.matches[0];
       if (res.status === 'confident' && top) setStep({ kind: 'review', res, match: top });
@@ -68,7 +72,8 @@ export function ScanPage() {
     localStorage.setItem('hc.scanType', t);
   };
 
-  const onCode = (code: string) => resolve.mutate(code);
+  const onCode = (code: string) => resolve.mutate({ code });
+  const [issue, setIssue] = useState('');
 
   async function onPhoto(file: File | undefined) {
     if (!file) return;
@@ -88,6 +93,7 @@ export function ScanPage() {
   const reset = () => {
     resolve.reset();
     setManual('');
+    setIssue('');
     setStep({ kind: 'scan' });
   };
 
@@ -146,6 +152,26 @@ export function ScanPage() {
         <p className="font-mono text-sm text-neutral-400">
           {res.barcode} {!res.validChecksum && <Badge tone="warn">checksum invalid: check the digits</Badge>}
         </p>
+        {res.issueNeeded && (
+          <form
+            className="space-y-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (issue.trim()) resolve.mutate({ code: res.barcode, issue: issue.trim() });
+            }}
+          >
+            <p className="text-sm text-neutral-400">
+              This barcode covers a whole comic series. Enter the issue number from the cover, or scan again so the small barcode beside it is
+              in view.
+            </p>
+            <div className="flex gap-2">
+              <Input aria-label="Issue number" placeholder="Issue #" inputMode="numeric" value={issue} onChange={(e) => setIssue(e.target.value)} />
+              <Button type="submit" disabled={!issue.trim() || resolve.isPending}>
+                {resolve.isPending ? 'Finding…' : 'Find'}
+              </Button>
+            </div>
+          </form>
+        )}
         {res.parsedTitle && (
           <p className="text-sm text-neutral-400">
             Product name: <span className="text-neutral-200">{res.parsedTitle.productName}</span>

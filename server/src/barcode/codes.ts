@@ -15,6 +15,17 @@ export interface BarcodeInfo {
   variants: string[];
   /** Region guessed from the GS1 country prefix; only meaningful for games. */
   regionHint: GameRegion | null;
+  /** 5-digit add-on printed beside periodical barcodes (comics: issue, cover, printing), when scanned. */
+  addon: string | null;
+}
+
+/** UPC company prefixes of comic publishers (DC, Marvel, Image, Dark Horse, IDW, BOOM!, Dynamite). */
+const COMIC_UPC_PREFIXES = ['761941', '759606', '709853', '761568', '827714', '844284', '725130'];
+
+/** A periodical code: a UPC-A with its add-on, or a UPC-A from a known comic publisher. */
+export function looksLikeComic(info: BarcodeInfo): boolean {
+  if (info.kind !== 'upca') return false;
+  return !!info.addon || COMIC_UPC_PREFIXES.some((p) => info.normalized.startsWith(p));
 }
 
 export function normalize(code: string): string {
@@ -62,17 +73,22 @@ function regionFromEan13(ean: string): GameRegion | null {
 
 export function classify(code: string): BarcodeInfo {
   const n = normalize(code);
-  const base: Pick<BarcodeInfo, 'normalized' | 'isbn13' | 'variants' | 'regionHint'> = {
+  const base: Pick<BarcodeInfo, 'normalized' | 'isbn13' | 'variants' | 'regionHint' | 'addon'> = {
     normalized: n,
     isbn13: null,
     variants: [n],
     regionHint: null,
+    addon: null,
   };
   if (n.length === 13 && /^\d+$/.test(n)) {
     const valid = gtinCheck(n);
     if (/^97[89]/.test(n)) return { ...base, kind: 'isbn13', valid, isbn13: n, variants: [n] };
     const variants = n.startsWith('0') ? [n, n.slice(1)] : [n];
     return { ...base, kind: 'ean13', valid, variants, regionHint: regionFromEan13(n) };
+  }
+  // UPC-A + 5-digit add-on (comics, magazines): the full code is one issue.
+  if (n.length === 17 && /^\d+$/.test(n)) {
+    return { ...base, kind: 'upca', valid: gtinCheck(n.slice(0, 12)), addon: n.slice(12), regionHint: regionFromEan13('0' + n.slice(0, 12)) };
   }
   if (n.length === 12 && /^\d+$/.test(n)) {
     return { ...base, kind: 'upca', valid: gtinCheck(n), variants: [n, '0' + n], regionHint: regionFromEan13('0' + n) };

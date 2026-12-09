@@ -730,6 +730,7 @@ export interface paths {
                         igdbClientId?: string | null;
                         igdbClientSecret?: string | null;
                         googleBooksApiKey?: string | null;
+                        metronToken?: string | null;
                         pricechartingToken?: string | null;
                         ebayClientId?: string | null;
                         ebayClientSecret?: string | null;
@@ -2103,6 +2104,8 @@ export interface paths {
             parameters: {
                 query?: {
                     type?: "movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "other";
+                    /** @description Comic issue number, when issueNeeded was true */
+                    issue?: string;
                 };
                 header?: never;
                 path: {
@@ -2934,6 +2937,10 @@ export interface components {
                 source: string;
                 message: string;
             }[];
+            /** @description 5-digit add-on of a 17-digit comic / periodical code (issue, cover, printing) */
+            addon: string | null;
+            /** @description A comic series barcode without its add-on: the matches are the series; ask for the issue number and resolve again with ?issue= */
+            issueNeeded: boolean;
         };
         EditionInput: {
             id: number;
@@ -3242,6 +3249,10 @@ export interface components {
                 source: string;
                 message: string;
             }[];
+            /** @description 5-digit add-on of a 17-digit comic / periodical code (issue, cover, printing) */
+            addon: string | null;
+            /** @description A comic series barcode without its add-on: the matches are the series; ask for the issue number and resolve again with ?issue= */
+            issueNeeded: boolean;
         };
         Edition: {
             id: number;

@@ -53,6 +53,8 @@ export interface SearchOptions {
   /** Game platform hint, used by IGDB. */
   platform?: string;
   limit?: number;
+  /** Comic issue number, to pick one issue of a series. */
+  issue?: string;
 }
 
 /**

@@ -26,7 +26,10 @@ export const barcodeRoutes: FastifyPluginAsyncZod = async (app) => {
           'generic UPC lookup -> title parser -> TMDB / IGDB. Without `type`, ISBNs use the book chain and ' +
           'other codes try music and then the UPC lookup. Each match carries a confidence and its source.',
         params: z.object({ code: z.string() }),
-        querystring: z.object({ type: MediaType.optional() }),
+        querystring: z.object({
+          type: MediaType.optional(),
+          issue: z.string().trim().min(1).max(10).optional().describe('Comic issue number, when issueNeeded was true'),
+        }),
         response: { 200: BarcodeResolution, 400: ErrorResponse },
       },
     },
@@ -39,7 +42,7 @@ export const barcodeRoutes: FastifyPluginAsyncZod = async (app) => {
           log: (msg) => request.log.warn(msg),
         },
         request.params.code,
-        { type: request.query.type },
+        { type: request.query.type, issue: request.query.issue },
       );
     },
   );

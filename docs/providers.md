@@ -15,6 +15,7 @@ backoff, and successful responses are cached in the database for 30 days.
 | Open Library | book, manga, comic | none | ISBN -> edition (binding, pages, publisher) |
 | Google Books | book, manga, comic | `googleBooksApiKey` (optional, raises quota) | ISBN fallback; search |
 | IGDB | game | `igdbClientId` + `igdbClientSecret` (Twitch app) | Game details: developer, publisher, platforms |
+| Metron | comic | `metronToken` (free account, API token) | Single-issue barcode (UPC + 5-digit add-on) -> exact issue, variant cover and printing; search. 20 requests/minute |
 | UPCitemdb | any | `upcitemdbKey` (optional; free trial ~100/day without) | Barcode -> retail product name for the title parser |
 
 | Blu-ray.com (unofficial) | movie, tv | `blurayComEnabled` + your own username/password | Barcode -> exact disc edition. **Stubbed** until the app's calls are captured; see `server/src/providers/unofficial/bluray-com/README.md` |
@@ -41,6 +42,20 @@ Not yet implemented: Hardcover, AniList / MangaDex, Comic Vine, PriceCharting
      unofficial releases last. When exactly one is an official release from
      that region it gets 0.86, so the scan opens it directly; Back shows the
      rest.
+   - Comic single issues (a UPC from a comic publisher's prefix: DC, Marvel,
+     Image, Dark Horse, IDW, BOOM!, Dynamite), type comic or none: Metron.
+     The 12-digit UPC names a series; the small 5-digit add-on beside it
+     gives the issue number (digits 1-3), cover variant (4) and printing (5).
+     With the add-on (17 digits) Metron is asked for that exact code, then
+     for the UPC prefix plus the issue number. Without it the scan returns
+     `issueNeeded: true` and the series' issues; resending with `?issue=`
+     narrows to that issue. An exact 17-digit match scores 0.95, a single
+     issue found by number 0.88, a list 0.6. Earlier saves of the bare
+     12-digit UPC are capped at 0.6 since it fits every issue in the series.
+     If Metron has nothing, the UPC lookup below runs.
+     The web scanner reads the add-on with ZXing; on phones that use the
+     native BarcodeDetector it retries ZXing on a few frames (about 1.5 s)
+     to pick it up, and otherwise asks for the issue number.
    - Movie / TV: Blu-ray.com first when enabled (exact edition, 0.95 for a
      single match; the work is enriched from TMDB), then as below.
    - Movie, TV, game, comic (no ISBN), other: UPC lookup -> title parser ->
