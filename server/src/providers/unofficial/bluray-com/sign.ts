@@ -46,6 +46,8 @@ export interface SignInput {
   /** Overridable for tests; random/real values in production. */
   nonceValue?: string;
   timestamp?: number;
+  /** Parameters derived from this request's nonce and timestamp (login's `eph`); signed with the rest. */
+  derived?: (au: string, at: string) => Record<string, string>;
 }
 
 /**
@@ -62,7 +64,7 @@ export function signParams(input: SignInput): Record<string, string> {
   const at = String(input.timestamp ?? Math.floor(Date.now() / 1000));
   const an = md5(`MyMovies Android ${appVersion}`);
   const ah = sha256(au + an + at + secret);
-  const signed: Record<string, string> = { ...params, an, au, at, ah };
+  const signed: Record<string, string> = { ...params, ...input.derived?.(au, at), an, au, at, ah };
   signed.rs = sha512(canonicalQuery(signed) + secret);
   return signed;
 }
@@ -70,4 +72,12 @@ export function signParams(input: SignInput): Record<string, string> {
 /** The query string to send: sorted and encoded exactly as the signature was computed. */
 export function signedQuery(input: SignInput): string {
   return canonicalQuery(signParams(input));
+}
+
+/**
+ * Login proof the app sends as `eph` instead of the password:
+ * Base64(SHA-256-hex(au + at) + MD5-hex(password)), with no line wrapping.
+ */
+export function loginProof(au: string, at: string, password: string): string {
+  return Buffer.from(sha256(au + at) + md5(password), 'utf8').toString('base64');
 }
