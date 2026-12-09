@@ -59,6 +59,9 @@ export function discogsFormat(names: string[], descriptions: string[]): string |
     if (all.includes('12"')) return 'vinyl_12';
     return 'vinyl_lp';
   }
+  // Concert films and music videos. A CD with a bonus DVD is a CD (matched above).
+  if (all.includes('blu-ray')) return 'bluray';
+  if (all.includes('dvd') || all.includes('dvd-video')) return 'dvd';
   return null;
 }
 

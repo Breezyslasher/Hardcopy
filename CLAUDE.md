@@ -67,7 +67,7 @@ Media-type specifics live in a typed JSON column validated per type (e.g. track 
 |---|---|
 | Movie | 4K UHD, Blu-ray, 3D Blu-ray, DVD, HD DVD, VHS, LaserDisc, UMD |
 | TV | Same as movie; a copy can cover one or more seasons |
-| Music | Vinyl (LP / EP / 7" / 10" / 12"), CD, Cassette, MiniDisc |
+| Music | Vinyl (LP / EP / 7" / 10" / 12"), CD, Cassette, MiniDisc, DVD / Blu-ray (concert films, music videos) |
 | Book | Hardcover, Paperback, Mass market |
 | Manga | Tankōbon, Omnibus, Box set |
 | Comic | Single issue, Trade paperback, Hardcover, Omnibus |
