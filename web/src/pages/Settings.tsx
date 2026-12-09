@@ -104,6 +104,7 @@ const KEY_GROUPS: { title: string; keys: [string, string][]; help?: ReactNode }[
   },
   { title: 'IGDB (games)', keys: [['igdbClientId', 'Twitch client ID'], ['igdbClientSecret', 'Twitch client secret']], help: 'dev.twitch.tv → Your Console → Applications' },
   { title: 'Google Books (optional)', keys: [['googleBooksApiKey', 'API key']], help: 'With a key, book, manga and comic scans ask Google Books first (better for new releases, covers and separate volumes) and Open Library second. Free key: console.cloud.google.com → enable Books API → Credentials.' },
+  { title: 'Metron (comics)', keys: [['metronToken', 'API token']], help: 'Finds single comic issues by barcode. Free account at metron.cloud, then create an API token from your account page.' },
   { title: 'UPCitemdb (optional)', keys: [['upcitemdbKey', 'API key']], help: 'Without a key the free trial (about 100 lookups/day) is used.' },
   { title: 'eBay (prices)', keys: [['ebayClientId', 'Client ID (App ID)'], ['ebayClientSecret', 'Client secret (Cert ID)']], help: 'Free keys: developer.ebay.com → Application Keysets → Production. Values movies, TV, books, comics, manga, games and music without a Discogs release from the median of current listings (barcode first, then title + format).' },
   { title: 'PriceCharting (optional)', keys: [['pricechartingToken', 'API token']] },

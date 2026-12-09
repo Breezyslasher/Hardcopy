@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '../components/ui';
-import { normalizeScan } from './upc';
+import { isComicUpc, normalizeScan, withAddon } from './upc';
 
 // Minimal typing for the Barcode Detection API (Chrome/Android, Safari 17+ behind support).
 interface DetectedBarcode {
@@ -29,14 +29,49 @@ async function nativeDetector(): Promise<BarcodeDetectorLike | null> {
 }
 
 async function zxingReader() {
-  const [{ BrowserMultiFormatReader }, { BarcodeFormat, DecodeHintType }] = await Promise.all([
+  const [{ BrowserMultiFormatReader }, { BarcodeFormat, DecodeHintType, ResultMetadataType }] = await Promise.all([
     import('@zxing/browser'),
     import('@zxing/library'),
   ]);
   const hints = new Map();
   hints.set(DecodeHintType.POSSIBLE_FORMATS, [BarcodeFormat.EAN_13, BarcodeFormat.EAN_8, BarcodeFormat.UPC_A, BarcodeFormat.UPC_E]);
   hints.set(DecodeHintType.TRY_HARDER, true);
-  return { reader: new BrowserMultiFormatReader(hints, { delayBetweenScanAttempts: 120 }), BarcodeFormat };
+  const reader = new BrowserMultiFormatReader(hints, { delayBetweenScanAttempts: 120 });
+  /** The decoded code, with a comic's 5-digit add-on appended when ZXing read it too. */
+  const codeOf = (res: import('@zxing/library').Result) =>
+    withAddon(normalizeScan(res.getText(), BarcodeFormat[res.getBarcodeFormat()]), res.getResultMetadata()?.get(ResultMetadataType.UPC_EAN_EXTENSION));
+  return { reader, codeOf };
+}
+
+/**
+ * The native BarcodeDetector reads the main UPC but never the small add-on beside it.
+ * For a comic, ZXing gets a few tries at the same image to pick up the add-on.
+ */
+async function addonFromImage(code: string, frames: () => CanvasImageSource | null, tries: number, gapMs: number): Promise<string> {
+  if (!isComicUpc(code)) return code;
+  try {
+    const { reader, codeOf } = await zxingReader();
+    const canvas = document.createElement('canvas');
+    for (let i = 0; i < tries; i++) {
+      const src = frames();
+      if (!src) break;
+      const w = (src as HTMLVideoElement).videoWidth || (src as ImageBitmap).width;
+      const h = (src as HTMLVideoElement).videoHeight || (src as ImageBitmap).height;
+      canvas.width = w;
+      canvas.height = h;
+      canvas.getContext('2d')!.drawImage(src, 0, 0, w, h);
+      try {
+        const full = codeOf(reader.decodeFromCanvas(canvas));
+        if (full.length === 17 && full.startsWith(code.slice(-12))) return full;
+      } catch {
+        /* no barcode in this frame */
+      }
+      if (i < tries - 1) await new Promise((r) => setTimeout(r, gapMs));
+    }
+  } catch {
+    /* ZXing failed to load: keep the plain UPC */
+  }
+  return code;
 }
 
 /** Decodes a barcode from a still photo (works without HTTPS, unlike live camera access). */
@@ -46,16 +81,15 @@ export async function decodeImageFile(file: File): Promise<string | null> {
     try {
       const bmp = await createImageBitmap(file);
       const found = await native.detect(bmp);
-      if (found[0]) return normalizeScan(found[0].rawValue, found[0].format);
+      if (found[0]) return addonFromImage(normalizeScan(found[0].rawValue, found[0].format), () => bmp, 1, 0);
     } catch {
       /* fall through to ZXing */
     }
   }
-  const { reader, BarcodeFormat } = await zxingReader();
+  const { reader, codeOf } = await zxingReader();
   const url = URL.createObjectURL(file);
   try {
-    const res = await reader.decodeFromImageUrl(url);
-    return normalizeScan(res.getText(), BarcodeFormat[res.getBarcodeFormat()]);
+    return codeOf(await reader.decodeFromImageUrl(url));
   } catch {
     return null;
   } finally {
@@ -123,7 +157,12 @@ export function Scanner({ onDetected }: { onDetected: (code: string) => void }) 
           busy = true;
           try {
             const codes = await native.detect(video);
-            if (codes[0]) found(normalizeScan(codes[0].rawValue, codes[0].format));
+            if (codes[0]) {
+              const code = normalizeScan(codes[0].rawValue, codes[0].format);
+              // Up to ~1.5 s of extra frames to catch a comic's add-on.
+              found(await addonFromImage(code, () => (stopped ? null : video), 10, 150));
+              return;
+            }
           } catch {
             /* transient decode errors */
           } finally {
@@ -132,10 +171,19 @@ export function Scanner({ onDetected }: { onDetected: (code: string) => void }) 
         }, 150);
         stopLoop = () => window.clearInterval(timer);
       } else {
-        const { reader, BarcodeFormat } = await zxingReader();
+        const { reader, codeOf } = await zxingReader();
         if (stopped) return;
+        // A comic read without its add-on waits up to ~1.5 s for a frame that has it.
+        let plainComic: { code: string; at: number } | null = null;
         const controls = await reader.decodeFromVideoElement(video, (result) => {
-          if (result) found(normalizeScan(result.getText(), BarcodeFormat[result.getBarcodeFormat()]));
+          if (!result) {
+            if (plainComic && Date.now() - plainComic.at > 1500) found(plainComic.code);
+            return;
+          }
+          const code = codeOf(result);
+          if (!isComicUpc(code)) return found(code);
+          plainComic ??= { code, at: Date.now() };
+          if (Date.now() - plainComic.at > 1500) found(code);
         });
         stopLoop = () => controls.stop();
       }

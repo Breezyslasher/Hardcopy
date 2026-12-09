@@ -43,6 +43,8 @@ export const RATE_LIMITS: Record<string, number> = {
   twitch: 1000,
   upcitemdb: 2000,
   ebay: 500,
+  // Metron allows 20 requests a minute per user.
+  metron: 3100,
   covers: 50,
   // Unofficial provider: hard floor of one request per 2 seconds.
   bluray_com: 2000,

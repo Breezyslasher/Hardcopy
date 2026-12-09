@@ -61,7 +61,10 @@ The scan flow:
 1. `GET /barcode/{code}?type=movie` returns `status` (`confident`, `ambiguous`,
    `none`) and `matches`, each with `source`, `confidence`, `editionId` (set for
    editions already in the catalog) and a `candidate` with `work` and `edition`
-   fields ready to pre-fill a form.
+   fields ready to pre-fill a form. For comics, `addon` holds the 5-digit
+   add-on when the code had one, and `issueNeeded` is true when only the
+   series UPC was scanned: resend with `?issue=<number>` (for example
+   `GET /barcode/761941000008?type=comic&issue=7`) to find that issue.
 2. `POST /catalog/add` with the chosen candidate's `work` and `edition` (edited
    as needed), the `barcode`, the match `source`, and optionally a `copy`.
    For a local match, send `editionId` instead.

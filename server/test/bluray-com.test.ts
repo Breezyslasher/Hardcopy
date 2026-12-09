@@ -102,6 +102,38 @@ describe('blu-ray.com provider', () => {
     expect(r.matches.every((m: { confidence: number }) => m.confidence === 0.75)).toBe(true);
   });
 
+  it('opens the home-country listing when the others are from other countries', async () => {
+    const item = (pid: number, countrycode: string) => ({
+      pid,
+      ctid: 1,
+      title: 'Test Movie',
+      url: `https://www.blu-ray.com/movies/Test-Movie-Blu-ray/${pid}/`,
+      year: '1999',
+      countrycode,
+    });
+    await start([{ match: ['querygtin.php'], body: { items: [item(200, 'CA'), item(201, 'US')] } }], {
+      blurayComEnabled: true,
+      blurayComSecret: SECRET,
+    });
+    const r = (await c.req('GET', '/barcode/085391163926?type=movie')).json();
+    expect(r.status).toBe('confident');
+    expect(r.matches.map((m: { confidence: number; candidate: { edition: { details: { country: string } } } }) => [m.candidate.edition.details.country, m.confidence])).toEqual([
+      ['US', 0.9],
+      ['CA', 0.75],
+    ]);
+  });
+
+  it('is tried for Auto scans after the music sources', async () => {
+    await start([{ match: ['querygtin.php'], fixture: 'bluray-querygtin.json' }], {
+      blurayComEnabled: true,
+      blurayComSecret: SECRET,
+    });
+    const r = (await c.req('GET', '/barcode/085391163926')).json();
+    expect(r.status).toBe('confident');
+    expect(r.matches[0].source).toBe('bluray_com');
+    expect(calls.some((x) => x.url.includes('upcitemdb'))).toBe(false);
+  });
+
   it('falls through to the UPC chain when the API errors', async () => {
     await start(
       [

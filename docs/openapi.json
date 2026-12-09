@@ -548,6 +548,17 @@
                 "message"
               ]
             }
+          },
+          "addon": {
+            "description": "5-digit add-on of a 17-digit comic / periodical code (issue, cover, printing)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "issueNeeded": {
+            "type": "boolean",
+            "description": "A comic series barcode without its add-on: the matches are the series; ask for the issue number and resolve again with ?issue="
           }
         },
         "required": [
@@ -558,7 +569,9 @@
           "matches",
           "parsedTitle",
           "sourcesTried",
-          "errors"
+          "errors",
+          "addon",
+          "issueNeeded"
         ]
       },
       "EditionInput": {
@@ -2001,6 +2014,17 @@
               ],
               "additionalProperties": false
             }
+          },
+          "addon": {
+            "description": "5-digit add-on of a 17-digit comic / periodical code (issue, cover, printing)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "issueNeeded": {
+            "type": "boolean",
+            "description": "A comic series barcode without its add-on: the matches are the series; ask for the issue number and resolve again with ?issue="
           }
         },
         "required": [
@@ -2011,7 +2035,9 @@
           "matches",
           "parsedTitle",
           "sourcesTried",
-          "errors"
+          "errors",
+          "addon",
+          "issueNeeded"
         ],
         "additionalProperties": false
       },
@@ -3738,6 +3764,17 @@
                     ]
                   },
                   "googleBooksApiKey": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "metronToken": {
                     "anyOf": [
                       {
                         "type": "string",
@@ -6535,6 +6572,17 @@
             "in": "query",
             "name": "type",
             "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 10
+            },
+            "in": "query",
+            "name": "issue",
+            "required": false,
+            "description": "Comic issue number, when issueNeeded was true"
           },
           {
             "schema": {

@@ -1,0 +1,18 @@
+{
+  "count": 1,
+  "next": null,
+  "previous": null,
+  "results": [
+    {
+      "id": 900007,
+      "series": { "id": 9001, "name": "Fake Hero", "volume": 1, "year_began": 2005 },
+      "number": "7",
+      "issue": "Fake Hero (2005) #7",
+      "cover_date": "2007-10-01",
+      "store_date": "2007-08-15",
+      "image": "https://static.metron.cloud/media/issue/fake/900007.jpg",
+      "cover_hash": "",
+      "modified": "2024-01-01T00:00:00Z"
+    }
+  ]
+}

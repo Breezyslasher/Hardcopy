@@ -6,13 +6,14 @@ import { MediaType } from '../domain/media.js';
 import { discogs, homeRegion, isHomeCountry } from '../providers/discogs.js';
 import { googlebooks } from '../providers/googlebooks.js';
 import { igdb } from '../providers/igdb.js';
+import { metron } from '../providers/metron.js';
 import { musicbrainz } from '../providers/musicbrainz.js';
 import { openlibrary } from '../providers/openlibrary.js';
 import { tmdb } from '../providers/tmdb.js';
 import { Candidate, type MetadataProvider, type ProviderContext } from '../providers/types.js';
 import { upcitemdbLookup, type UpcProduct } from '../providers/upcitemdb.js';
 import { blurayCom } from '../providers/unofficial/bluray-com/index.js';
-import { type BarcodeInfo, classify } from './codes.js';
+import { type BarcodeInfo, classify, looksLikeComic } from './codes.js';
 import { titleSimilarity } from './similarity.js';
 import { gameFormatForPlatform, type ParsedTitle, parseProductTitle } from './title-parser.js';
 
@@ -54,6 +55,10 @@ export const BarcodeResolution = z
     parsedTitle: ParsedTitleSchema.nullable().describe('Present when a generic UPC lookup was used'),
     sourcesTried: z.array(z.string()),
     errors: z.array(z.object({ source: z.string(), message: z.string() })),
+    addon: z.string().nullable().describe('5-digit add-on of a 17-digit comic / periodical code (issue, cover, printing)'),
+    issueNeeded: z
+      .boolean()
+      .describe('A comic series barcode without its add-on: the matches are the series; ask for the issue number and resolve again with ?issue='),
   })
   .meta({ id: 'BarcodeResolution' });
 export type BarcodeResolution = z.infer<typeof BarcodeResolution>;
@@ -70,6 +75,8 @@ export interface ResolveOptions {
   type?: MediaType;
   /** Skip the local barcode cache and ask the remote sources (e.g. to find a missing cover). */
   remoteOnly?: boolean;
+  /** Comic issue number, for a series barcode scanned without its add-on. */
+  issue?: string;
 }
 
 class Run {
@@ -195,6 +202,20 @@ async function isbnChain(run: Run, isbn: string, type: MediaType | undefined) {
   run.matches.push({ source: first.p.id, confidence: 0.95, editionId: null, candidate });
 }
 
+/**
+ * Comics: Metron. 17 digits find the exact issue and cover; 12 digits find the
+ * series, narrowed to `issue` when the user gave it.
+ */
+async function comicChain(run: Run, info: BarcodeInfo, issue: string | undefined) {
+  if (!run.enabled(metron)) return;
+  const found = await run.try(metron.id, () => metron.lookupBarcode!(run.deps.ctx, info.normalized, { type: 'comic', issue }), []);
+  if (!found.length) return;
+  const single = found.length === 1;
+  // Exact: the full code matched (the candidate carries it); else one issue of the series by number.
+  const confidence = single ? (found[0]!.edition?.barcode ? 0.95 : issue || info.addon ? 0.88 : 0.6) : 0.6;
+  run.matches.push(...found.map((candidate) => ({ source: metron.id, confidence, editionId: null, candidate })));
+}
+
 async function musicChain(run: Run, code: string) {
   for (const [p, unique, multiple] of [
     [discogs, 0.9, 0.7],
@@ -263,8 +284,21 @@ async function blurayChain(run: Run, code: string) {
   if (!run.enabled(blurayCom)) return;
   const found = await run.try(blurayCom.id, () => blurayCom.lookupBarcode!(run.deps.ctx, code, {}), []);
   if (!found.length) return;
-  const confidence = found.length === 1 ? 0.95 : 0.75;
-  for (const candidate of found.slice(0, 10)) {
+  // One barcode can be listed in several countries (e.g. the US and Canadian release).
+  // When exactly one listing is from the user's country and every other one is known to be
+  // from elsewhere, that one opens directly. Listings without a country (a 4K + Blu-ray combo
+  // listed twice, say) stay a pick list.
+  const region = homeRegion(run.deps.ctx.settings);
+  const countryOf = (c: Candidate) => (c.edition?.details?.country as string | undefined) ?? null;
+  const isHome = (c: Candidate) => {
+    const country = countryOf(c);
+    return !!country && (country === region || (region === 'GB' && country === 'UK') || isHomeCountry(country, region));
+  };
+  const home = found.filter(isHome);
+  const pick = found.length > 1 && home.length === 1 && found.every((c) => c === home[0] || (countryOf(c) && !isHome(c))) ? home[0] : null;
+  const ordered = pick ? [pick, ...found.filter((c) => c !== pick)] : found;
+  for (const candidate of ordered.slice(0, 10)) {
+    const confidence = found.length === 1 ? 0.95 : candidate === pick ? 0.9 : 0.75;
     let work = candidate.work;
     if (run.enabled(tmdb)) {
       const results = await run.try(
@@ -370,14 +404,22 @@ export async function resolveBarcode(deps: ResolverDeps, code: string, opts: Res
   const run = new Run(deps, info);
   const type = opts.type;
 
+  // A comic UPC without its add-on names the series, not an issue: anything
+  // saved under it is only a guess, and the sources are asked as well.
+  const comic = looksLikeComic(info) && (!type || type === 'comic');
+  const seriesOnly = comic && !info.addon;
   if (!opts.remoteOnly) {
     run.sourcesTried.push('local');
-    run.matches.push(...localMatches(deps.db, info));
+    const local = localMatches(deps.db, info);
+    run.matches.push(...(seriesOnly ? local.map((m) => ({ ...m, confidence: Math.min(m.confidence, 0.6) })) : local));
   }
 
-  if (!run.matches.length && info.normalized.length >= 8) {
+  if ((!run.matches.length || seriesOnly) && info.normalized.length >= 8) {
     const isIsbn = info.kind === 'isbn13' || info.kind === 'isbn10';
-    if (isIsbn && (!type || type === 'book' || type === 'manga' || type === 'comic')) {
+    if (comic) {
+      await comicChain(run, info, opts.issue);
+      if (!run.matches.length) await upcChain(run, info.normalized.slice(0, 12), type ?? 'comic');
+    } else if (isIsbn && (!type || type === 'book' || type === 'manga' || type === 'comic')) {
       await isbnChain(run, info.isbn13!, type);
     } else if (type === 'music') {
       await musicChain(run, info.normalized);
@@ -389,6 +431,8 @@ export async function resolveBarcode(deps: ResolverDeps, code: string, opts: Res
     } else if (!type) {
       // Unknown type: music sources answer barcode queries directly, so try them first.
       await musicChain(run, info.normalized);
+      // Blu-ray.com answers disc barcodes directly, so it goes before the generic UPC lookup.
+      if (!run.matches.length) await blurayChain(run, info.normalized);
       if (!run.matches.length) await upcChain(run, info.normalized, undefined);
     }
   }
@@ -410,5 +454,7 @@ export async function resolveBarcode(deps: ResolverDeps, code: string, opts: Res
     parsedTitle: run.parsedTitle,
     sourcesTried: [...new Set(run.sourcesTried)],
     errors: run.errors,
+    addon: info.addon,
+    issueNeeded: seriesOnly && !opts.issue && status !== 'confident' && run.enabled(metron),
   };
 }

@@ -17,6 +17,7 @@ export const COVER_HOSTS = [
   'discogs.com',
   'coverartarchive.org',
   'images.igdb.com',
+  'metron.cloud',
   'static-bluray.com',
   'blu-ray.com',
 ];

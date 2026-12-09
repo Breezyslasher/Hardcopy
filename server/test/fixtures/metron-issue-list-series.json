@@ -1,0 +1,10 @@
+{
+  "count": 3,
+  "next": null,
+  "previous": null,
+  "results": [
+    { "id": 900002, "series": { "id": 9001, "name": "Fake Hero", "volume": 1, "year_began": 2005 }, "number": "2", "issue": "Fake Hero (2005) #2", "cover_date": "2005-11-01", "image": null, "modified": "2024-01-01T00:00:00Z" },
+    { "id": 900010, "series": { "id": 9001, "name": "Fake Hero", "volume": 1, "year_began": 2005 }, "number": "10", "issue": "Fake Hero (2005) #10", "cover_date": "2008-08-01", "image": null, "modified": "2024-01-01T00:00:00Z" },
+    { "id": 900001, "series": { "id": 9001, "name": "Fake Hero", "volume": 1, "year_began": 2005 }, "number": "1", "issue": "Fake Hero (2005) #1", "cover_date": "2005-09-01", "image": null, "modified": "2024-01-01T00:00:00Z" }
+  ]
+}

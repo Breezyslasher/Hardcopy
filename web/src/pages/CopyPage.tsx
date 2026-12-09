@@ -300,6 +300,7 @@ export function CopyPage() {
     ['Open Library', e.externalIds.openlibrary_edition && `https://openlibrary.org/books/${e.externalIds.openlibrary_edition}`],
     ['TMDB', w.externalIds.tmdb && `https://www.themoviedb.org/${w.externalIds.tmdb}`],
     ['IGDB', w.externalIds.igdb && (w.metadata?.url as string | undefined)],
+    ['Metron', w.externalIds.metron_issue && (w.metadata?.url as string | undefined)],
   ];
   const links = linkDefs
     .filter((l): l is [string, string] => !!l[1])
