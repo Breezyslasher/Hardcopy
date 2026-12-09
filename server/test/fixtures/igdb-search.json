@@ -1,0 +1,16 @@
+[
+  {
+    "id": 500001,
+    "name": "Test Racer Deluxe",
+    "first_release_date": 1493337600,
+    "summary": "A fake racing game.",
+    "url": "https://www.igdb.com/games/test-racer-deluxe",
+    "cover": { "id": 1, "image_id": "fakecover1" },
+    "platforms": [{ "id": 130, "name": "Nintendo Switch" }],
+    "genres": [{ "id": 10, "name": "Racing" }],
+    "involved_companies": [
+      { "id": 1, "company": { "id": 1, "name": "Fake Dev Studio" }, "developer": true, "publisher": false },
+      { "id": 2, "company": { "id": 2, "name": "Fake Publisher" }, "developer": false, "publisher": true }
+    ]
+  }
+]

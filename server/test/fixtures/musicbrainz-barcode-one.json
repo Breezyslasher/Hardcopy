@@ -1,0 +1,24 @@
+{
+  "created": "2026-01-01T00:00:00.000Z",
+  "count": 2,
+  "offset": 0,
+  "releases": [
+    {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "title": "Test Album Two",
+      "date": "2001-06-01",
+      "country": "GB",
+      "barcode": "000000000024",
+      "artist-credit": [{ "name": "Fake Singer", "artist": { "id": "00000000-0000-4000-8000-0000000000aa", "name": "Fake Singer" } }],
+      "label-info": [{ "catalog-number": "FAKE CD 2", "label": { "id": "00000000-0000-4000-8000-0000000000bb", "name": "Fake Label" } }],
+      "media": [{ "format": "CD", "track-count": 2 }],
+      "release-group": { "id": "00000000-0000-4000-8000-0000000000cc", "primary-type": "Album", "first-release-date": "2001-05-01" }
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000002",
+      "title": "Unrelated",
+      "barcode": "999999999993",
+      "media": [{ "format": "CD" }]
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "items": [
+    { "pid": 100, "ctid": 1, "title": "Test Movie", "url": "https://www.blu-ray.com/movies/Test-Movie-Blu-ray/100/", "year": "1999", "studio": "Fake Studios", "regions": 1, "countrycode": "US" },
+    { "pid": 101, "ctid": 18, "title": "Test Movie", "the": "", "edition": "Limited Edition", "url": "https://www.blu-ray.com/movies/Test-Movie-4K-Blu-ray/101/", "year": "1999", "studio": "Fake Studios", "ultrahd": 1, "regions": 7 }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "ISBN:9780000000019": {
+    "bib_key": "ISBN:9780000000019",
+    "info_url": "https://openlibrary.org/books/OL0000001M/Test_Book",
+    "details": {
+      "key": "/books/OL0000001M",
+      "title": "Test Book",
+      "subtitle": "A Fake Story",
+      "authors": [{ "key": "/authors/OL0000001A", "name": "Fake Author" }],
+      "publishers": ["Fake Press"],
+      "publish_date": "March 2004",
+      "number_of_pages": 320,
+      "physical_format": "Hardcover",
+      "isbn_13": ["9780000000019"],
+      "isbn_10": ["000000001X"],
+      "works": [{ "key": "/works/OL0000001W" }],
+      "covers": [12345]
+    }
+  }
+}

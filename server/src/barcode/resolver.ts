@@ -1,0 +1,369 @@
+import { desc, eq, inArray } from 'drizzle-orm';
+import { z } from 'zod';
+import type { Db } from '../db/index.js';
+import { barcodeMatches, editions, works } from '../db/schema.js';
+import { MediaType } from '../domain/media.js';
+import { discogs } from '../providers/discogs.js';
+import { googlebooks } from '../providers/googlebooks.js';
+import { igdb } from '../providers/igdb.js';
+import { musicbrainz } from '../providers/musicbrainz.js';
+import { openlibrary } from '../providers/openlibrary.js';
+import { tmdb } from '../providers/tmdb.js';
+import { Candidate, type MetadataProvider, type ProviderContext } from '../providers/types.js';
+import { upcitemdbLookup, type UpcProduct } from '../providers/upcitemdb.js';
+import { blurayCom } from '../providers/unofficial/bluray-com/index.js';
+import { type BarcodeInfo, classify } from './codes.js';
+import { titleSimilarity } from './similarity.js';
+import { gameFormatForPlatform, type ParsedTitle, parseProductTitle } from './title-parser.js';
+
+/** At or above this, the UI offers a one-tap "Save". */
+export const HIGH_CONFIDENCE = 0.85;
+
+export const BarcodeMatch = z
+  .object({
+    source: z.string().describe('"local" for the barcode cache, otherwise the provider id'),
+    confidence: z.number().min(0).max(1),
+    editionId: z.number().int().nullable().describe('Set when the match is an edition already in the catalog'),
+    candidate: Candidate,
+  })
+  .meta({ id: 'BarcodeMatch' });
+export type BarcodeMatch = z.infer<typeof BarcodeMatch>;
+
+export const ParsedTitleSchema = z.object({
+  productName: z.string(),
+  title: z.string(),
+  year: z.number().int().nullable(),
+  format: z.string().nullable(),
+  markers: z.array(z.string()),
+  seasons: z.array(z.number().int()),
+  platform: z.string().nullable(),
+  type: MediaType.nullable(),
+});
+
+export const BarcodeResolution = z
+  .object({
+    barcode: z.string().describe('Normalized barcode'),
+    kind: z.enum(['isbn13', 'isbn10', 'ean13', 'upca', 'ean8', 'unknown']),
+    validChecksum: z.boolean(),
+    status: z
+      .enum(['confident', 'ambiguous', 'none'])
+      .describe('confident: one match at high confidence; ambiguous: pick from matches; none: manual entry'),
+    matches: z.array(BarcodeMatch),
+    parsedTitle: ParsedTitleSchema.nullable().describe('Present when a generic UPC lookup was used'),
+    sourcesTried: z.array(z.string()),
+    errors: z.array(z.object({ source: z.string(), message: z.string() })),
+  })
+  .meta({ id: 'BarcodeResolution' });
+export type BarcodeResolution = z.infer<typeof BarcodeResolution>;
+
+export interface ResolverDeps {
+  db: Db;
+  ctx: ProviderContext;
+  log?: (msg: string) => void;
+  /** Swappable for tests. */
+  upcLookup?: (ctx: ProviderContext, code: string) => Promise<UpcProduct[]>;
+}
+
+export interface ResolveOptions {
+  type?: MediaType;
+}
+
+class Run {
+  matches: BarcodeMatch[] = [];
+  sourcesTried: string[] = [];
+  errors: { source: string; message: string }[] = [];
+  parsedTitle: BarcodeResolution['parsedTitle'] = null;
+
+  constructor(
+    public deps: ResolverDeps,
+    public info: BarcodeInfo,
+  ) {}
+
+  /** Calls a provider; any failure is recorded and the chain continues. */
+  async try<T>(source: string, fn: () => Promise<T>, fallback: T): Promise<T> {
+    this.sourcesTried.push(source);
+    try {
+      return await fn();
+    } catch (err) {
+      const message = (err as Error).message;
+      this.errors.push({ source, message });
+      this.deps.log?.(`barcode resolver: ${source} failed for ${this.info.normalized}: ${message}`);
+      return fallback;
+    }
+  }
+
+  enabled(p: MetadataProvider) {
+    return p.isEnabled(this.deps.ctx.settings);
+  }
+}
+
+/** Step 0: the local barcode cache, plus editions already carrying this barcode. */
+export function localMatches(db: Db, info: BarcodeInfo): BarcodeMatch[] {
+  const codes = [...new Set([...info.variants, ...(info.isbn13 ? [info.isbn13] : [])])];
+  const cached = db
+    .select({ m: barcodeMatches, e: editions, w: works })
+    .from(barcodeMatches)
+    .innerJoin(editions, eq(editions.id, barcodeMatches.editionId))
+    .innerJoin(works, eq(works.id, editions.workId))
+    .where(inArray(barcodeMatches.barcode, codes))
+    .orderBy(desc(barcodeMatches.confirmedByUser), desc(barcodeMatches.createdAt))
+    .all();
+  const seen = new Set(cached.map((r) => r.e.id));
+  const direct = db
+    .select({ e: editions, w: works })
+    .from(editions)
+    .innerJoin(works, eq(works.id, editions.workId))
+    .where(inArray(editions.barcode, codes))
+    .all()
+    .filter((r) => !seen.has(r.e.id));
+
+  const toMatch = (e: typeof editions.$inferSelect, w: typeof works.$inferSelect, confidence: number): BarcodeMatch => ({
+    source: 'local',
+    confidence,
+    editionId: e.id,
+    candidate: {
+      source: 'local',
+      sourceId: String(e.id),
+      url: null,
+      work: {
+        type: w.type as MediaType,
+        title: w.title,
+        year: w.year,
+        creators: w.creators,
+        coverUrl: w.coverUrl,
+        externalIds: w.externalIds,
+      },
+      edition: {
+        format: e.format,
+        barcode: e.barcode,
+        catalogNumber: e.catalogNumber,
+        region: e.region,
+        publisher: e.publisher,
+        releaseDate: e.releaseDate,
+        editionName: e.editionName,
+        discCount: e.discCount,
+        coverUrl: e.coverUrl,
+        externalIds: e.externalIds,
+        details: e.details,
+      },
+    },
+  });
+  return [
+    ...cached.map((r) => toMatch(r.e, r.w, r.m.confirmedByUser ? 1 : 0.9)),
+    ...direct.map((r) => toMatch(r.e, r.w, 0.9)),
+  ];
+}
+
+async function isbnChain(run: Run, isbn: string, type: MediaType | undefined) {
+  for (const p of [openlibrary, googlebooks]) {
+    if (!run.enabled(p)) continue;
+    const found = await run.try(p.id, () => p.lookupBarcode!(run.deps.ctx, isbn, { type }), []);
+    if (found.length) {
+      // ISBN identifies the edition, so the first source to answer is trusted.
+      run.matches.push(...found.slice(0, 1).map((candidate) => ({ source: p.id, confidence: 0.95, editionId: null, candidate })));
+      return;
+    }
+  }
+}
+
+async function musicChain(run: Run, code: string) {
+  for (const [p, unique, multiple] of [
+    [discogs, 0.9, 0.7],
+    [musicbrainz, 0.85, 0.65],
+  ] as const) {
+    if (!run.enabled(p)) continue;
+    const found = await run.try(p.id, () => p.lookupBarcode!(run.deps.ctx, code, {}), []);
+    if (found.length) {
+      // Several pressings can share a barcode: return them all as a pick list.
+      const confidence = found.length === 1 ? unique : multiple;
+      run.matches.push(...found.slice(0, 10).map((candidate) => ({ source: p.id, confidence, editionId: null, candidate })));
+      return;
+    }
+  }
+}
+
+function editionFromParsed(parsed: ParsedTitle, type: MediaType, run: Run) {
+  const markerFlags: Record<string, unknown> = {};
+  if (type === 'movie' || type === 'tv') {
+    if (parsed.markers.includes('Steelbook')) markerFlags.steelbook = true;
+    if (parsed.markers.includes('Slipcover')) markerFlags.slipcover = true;
+    if (type === 'movie' && parsed.markers.includes('Digibook')) markerFlags.digibook = true;
+  }
+  if (type === 'tv') {
+    if (parsed.seasons.length) markerFlags.seasons = parsed.seasons;
+    if (parsed.completeSeries) markerFlags.completeSeries = true;
+  }
+  const editionName = parsed.markers.filter((m) => m !== 'Complete Series').join(', ') || null;
+  if (type === 'game') {
+    return {
+      format: gameFormatForPlatform(parsed.platform),
+      barcode: run.info.normalized,
+      region: run.info.regionHint,
+      editionName,
+      details: parsed.platform ? { platform: parsed.platform } : {},
+    };
+  }
+  return {
+    format: parsed.format,
+    barcode: run.info.normalized,
+    editionName,
+    details: markerFlags,
+  };
+}
+
+/**
+ * Unofficial Blu-ray.com step (movies / TV): exact disc edition. The work is
+ * enriched from TMDB when a close title match exists, since TMDB is the source
+ * for cast, plot and posters.
+ */
+async function blurayChain(run: Run, code: string) {
+  if (!run.enabled(blurayCom)) return;
+  const found = await run.try(blurayCom.id, () => blurayCom.lookupBarcode!(run.deps.ctx, code, {}), []);
+  if (!found.length) return;
+  const confidence = found.length === 1 ? 0.95 : 0.75;
+  for (const candidate of found.slice(0, 10)) {
+    let work = candidate.work;
+    if (run.enabled(tmdb)) {
+      const results = await run.try(
+        tmdb.id,
+        () => tmdb.search!(run.deps.ctx, work.title, { type: work.type, year: work.year ?? undefined, limit: 3 }),
+        [],
+      );
+      const best = results
+        .map((c) => ({ c, sim: titleSimilarity(work.title, c.work.title) + (c.work.year === work.year ? 0.1 : 0) }))
+        .sort((a, b) => b.sim - a.sim)[0];
+      if (best && best.sim >= 0.85) work = { ...best.c.work, coverUrl: best.c.work.coverUrl ?? work.coverUrl };
+    }
+    run.matches.push({ source: blurayCom.id, confidence, editionId: null, candidate: { ...candidate, work } });
+  }
+}
+
+/** Generic UPC lookup -> title parser -> TMDB / IGDB match. */
+async function upcChain(run: Run, code: string, hint: MediaType | undefined) {
+  const lookup = run.deps.upcLookup ?? upcitemdbLookup;
+  const products = await run.try('upcitemdb', () => lookup(run.deps.ctx, code), []);
+  const product = products[0];
+  if (!product) return;
+  const parsed = parseProductTitle(product.title);
+  run.parsedTitle = {
+    productName: product.title,
+    title: parsed.title,
+    year: parsed.year,
+    format: parsed.format,
+    markers: parsed.markers,
+    seasons: parsed.seasons,
+    platform: parsed.platform,
+    type: parsed.type,
+  };
+  const type: MediaType = hint ?? parsed.type ?? 'other';
+  const edition = editionFromParsed(parsed, type, run);
+
+  let provider: MetadataProvider | null = null;
+  if ((type === 'movie' || type === 'tv') && run.enabled(tmdb)) provider = tmdb;
+  if (type === 'game' && run.enabled(igdb)) provider = igdb;
+
+  if (provider) {
+    const results = await run.try(
+      provider.id,
+      () =>
+        provider.search!(run.deps.ctx, parsed.title, {
+          type,
+          year: parsed.year ?? undefined,
+          platform: parsed.platform ?? undefined,
+          limit: 5,
+        }),
+      [],
+    );
+    const scored = results
+      .map((c) => {
+        const sim = titleSimilarity(parsed.title, c.work.title);
+        const yearBonus = parsed.year && c.work.year === parsed.year ? 0.1 : 0;
+        const platformBonus =
+          parsed.platform && ((c.work.metadata?.platforms as string[] | undefined) ?? []).includes(parsed.platform)
+            ? 0.05
+            : 0;
+        return { c, score: Math.min(0.8, 0.35 + 0.4 * sim + yearBonus + platformBonus), sim };
+      })
+      .filter((x) => x.sim >= 0.5)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 3);
+    if (scored.length) {
+      for (const { c, score } of scored) {
+        run.matches.push({
+          source: provider.id,
+          confidence: Number(score.toFixed(2)),
+          editionId: null,
+          candidate: {
+            ...c,
+            edition: { ...edition, ...c.edition, details: { ...edition.details, ...(c.edition?.details ?? {}) } },
+          },
+        });
+      }
+      return;
+    }
+  }
+
+  // No metadata match: offer the parsed product name as a pre-filled starting point.
+  run.matches.push({
+    source: product.source,
+    confidence: 0.3,
+    editionId: null,
+    candidate: {
+      source: product.source,
+      sourceId: code,
+      url: null,
+      work: { type, title: parsed.title, year: parsed.year, creators: [], coverUrl: product.imageUrl, externalIds: {} },
+      edition: { ...edition, coverUrl: product.imageUrl },
+    },
+  });
+}
+
+/**
+ * Resolves a scanned barcode to an edition. Runs the chain for the media type
+ * and stops at the first source that answers. Never throws for provider failures.
+ */
+export async function resolveBarcode(deps: ResolverDeps, code: string, opts: ResolveOptions = {}): Promise<BarcodeResolution> {
+  const info = classify(code);
+  const run = new Run(deps, info);
+  const type = opts.type;
+
+  run.sourcesTried.push('local');
+  run.matches.push(...localMatches(deps.db, info));
+
+  if (!run.matches.length && info.normalized.length >= 8) {
+    const isIsbn = info.kind === 'isbn13' || info.kind === 'isbn10';
+    if (isIsbn && (!type || type === 'book' || type === 'manga' || type === 'comic')) {
+      await isbnChain(run, info.isbn13!, type);
+    } else if (type === 'music') {
+      await musicChain(run, info.normalized);
+    } else if (type === 'movie' || type === 'tv') {
+      await blurayChain(run, info.normalized);
+      if (!run.matches.length) await upcChain(run, info.normalized, type);
+    } else if (type === 'game' || type === 'comic' || type === 'other') {
+      await upcChain(run, info.normalized, type);
+    } else if (!type) {
+      // Unknown type: music sources answer barcode queries directly, so try them first.
+      await musicChain(run, info.normalized);
+      if (!run.matches.length) await upcChain(run, info.normalized, undefined);
+    }
+  }
+
+  const matches = run.matches.sort((a, b) => b.confidence - a.confidence);
+  const top = matches[0];
+  const status: BarcodeResolution['status'] = !top
+    ? 'none'
+    : top.confidence >= HIGH_CONFIDENCE && (matches.length === 1 || matches[1]!.confidence < HIGH_CONFIDENCE)
+      ? 'confident'
+      : 'ambiguous';
+
+  return {
+    barcode: info.normalized,
+    kind: info.kind,
+    validChecksum: info.valid,
+    status,
+    matches,
+    parsedTitle: run.parsedTitle,
+    sourcesTried: [...new Set(run.sourcesTried)],
+    errors: run.errors,
+  };
+}

@@ -1,0 +1,23 @@
+{
+  "items": [
+    {
+      "pid": 9110,
+      "ctid": 1,
+      "movieid": 5001,
+      "title": "Test Movie",
+      "the": "The",
+      "edition": "Steelbook",
+      "url": "https://www.blu-ray.com/movies/The-Test-Movie-4K-Blu-ray/9110/",
+      "coverurl0": "https://images.static-bluray.com/movies/covers/9110_front.jpg",
+      "countrycode": "US",
+      "year": "1999",
+      "studio": "Fake Studios",
+      "releasetimestamp": 1600128000,
+      "numdiscs": 2,
+      "regions": 7,
+      "ultrahd": 1,
+      "slipcover": 1,
+      "tv": 0
+    }
+  ]
+}

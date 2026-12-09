@@ -1,0 +1,411 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { type FormEvent, type ReactNode, useState } from 'react';
+import { api, errorMessage, unwrap } from '../api/client';
+import { Badge, Button, Card, ErrorText, Field, Input, Spinner, useToast } from '../components/ui';
+import { useMe } from '../lib/auth';
+
+function Section({ title, children, description }: { title: string; description?: ReactNode; children: ReactNode }) {
+  return (
+    <Card className="space-y-4">
+      <div>
+        <h2 className="text-lg font-semibold">{title}</h2>
+        {description && <p className="text-sm text-neutral-400">{description}</p>}
+      </div>
+      {children}
+    </Card>
+  );
+}
+
+function ExportSection() {
+  const link = 'inline-flex items-center rounded-lg border border-neutral-700 px-4 py-2 text-sm font-medium hover:border-neutral-500';
+  return (
+    <Section
+      title="Export"
+      description="JSON is a full, lossless backup: works, editions, copies, shelves, value history and your confirmed barcodes. CSV is one row per copy for spreadsheets. API keys, users and tokens are never included."
+    >
+      <div className="flex flex-wrap gap-2">
+        <a className={link} href="/api/v1/export/json" download>
+          Download JSON
+        </a>
+        <a className={link} href="/api/v1/export/csv" download>
+          Download CSV
+        </a>
+      </div>
+    </Section>
+  );
+}
+
+type SettingsData = Awaited<ReturnType<typeof loadSettings>>;
+const loadSettings = () => unwrap(api.GET('/api/v1/settings'));
+
+function usePatch() {
+  const qc = useQueryClient();
+  const toast = useToast();
+  return useMutation({
+    mutationFn: (body: Record<string, unknown>) => unwrap(api.PATCH('/api/v1/settings', { body: body as never })),
+    onSuccess: (data) => {
+      qc.setQueryData(['settings'], data);
+      void qc.invalidateQueries({ queryKey: ['providers'] });
+      toast('Settings saved');
+    },
+  });
+}
+
+function GeneralSettings({ s, admin }: { s: SettingsData; admin: boolean }) {
+  const patch = usePatch();
+  const v = s.values as Record<string, string | number | boolean | null>;
+  const [form, setForm] = useState({
+    currency: String(v.currency ?? 'USD'),
+    language: String(v.language ?? 'en-US'),
+    ebayMarketplace: String(v.ebayMarketplace ?? 'EBAY_US'),
+    priceRefreshDays: String(v.priceRefreshDays ?? 7),
+  });
+  const locked = (k: string) => s.envOverrides.includes(k);
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    const body: Record<string, unknown> = {};
+    if (!locked('currency')) body.currency = form.currency.trim().toUpperCase();
+    if (!locked('language')) body.language = form.language.trim();
+    if (!locked('ebayMarketplace')) body.ebayMarketplace = form.ebayMarketplace.trim().toUpperCase();
+    if (!locked('priceRefreshDays')) body.priceRefreshDays = Number(form.priceRefreshDays);
+    patch.mutate(body);
+  }
+  const f = (k: keyof typeof form, label: string) => (
+    <Field label={label} hint={locked(k) ? 'Set by an environment variable' : s.descriptions[k]}>
+      <Input value={form[k]} onChange={(e) => setForm({ ...form, [k]: e.target.value })} disabled={!admin || locked(k)} />
+    </Field>
+  );
+  return (
+    <Section title="General">
+      <form onSubmit={submit} className="space-y-4">
+        <div className="grid gap-4 sm:grid-cols-2">
+          {f('currency', 'Currency')}
+          {f('language', 'Language')}
+          {f('ebayMarketplace', 'eBay marketplace')}
+          {f('priceRefreshDays', 'Price refresh (days)')}
+        </div>
+        <ErrorText>{patch.error ? errorMessage(patch.error) : null}</ErrorText>
+        {admin && (
+          <Button type="submit" variant="primary" disabled={patch.isPending}>
+            Save
+          </Button>
+        )}
+      </form>
+    </Section>
+  );
+}
+
+const KEY_GROUPS: { title: string; keys: [string, string][]; help?: ReactNode }[] = [
+  { title: 'TMDB (movies, TV)', keys: [['tmdbApiKey', 'API key or read access token']], help: 'themoviedb.org → Settings → API' },
+  { title: 'Discogs (music)', keys: [['discogsToken', 'Personal access token']], help: 'discogs.com → Settings → Developers' },
+  { title: 'IGDB (games)', keys: [['igdbClientId', 'Twitch client ID'], ['igdbClientSecret', 'Twitch client secret']], help: 'dev.twitch.tv → Your Console → Applications' },
+  { title: 'Google Books (optional)', keys: [['googleBooksApiKey', 'API key']] },
+  { title: 'UPCitemdb (optional)', keys: [['upcitemdbKey', 'API key']], help: 'Without a key the free trial (about 100 lookups/day) is used.' },
+  { title: 'eBay (prices, coming soon)', keys: [['ebayClientId', 'Client ID'], ['ebayClientSecret', 'Client secret']] },
+  { title: 'PriceCharting (optional)', keys: [['pricechartingToken', 'API token']] },
+];
+
+function SecretInput({ k, label, s, admin }: { k: string; label: string; s: SettingsData; admin: boolean }) {
+  const patch = usePatch();
+  const [value, setValue] = useState('');
+  const isSet = s.secrets[k];
+  const locked = s.envOverrides.includes(k);
+  return (
+    <div className="space-y-1">
+      <div className="flex items-center gap-2 text-xs font-medium tracking-wide text-neutral-400 uppercase">
+        {label} {isSet ? <Badge tone="good">set</Badge> : <Badge>not set</Badge>}
+        {locked && <Badge>environment</Badge>}
+      </div>
+      {admin && !locked && (
+        <form
+          className="flex gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (value.trim()) patch.mutate({ [k]: value.trim() }, { onSuccess: () => setValue('') });
+          }}
+        >
+          <Input type="password" autoComplete="off" placeholder={isSet ? '•••••••• (enter to replace)' : 'Paste here'} value={value} onChange={(e) => setValue(e.target.value)} aria-label={label} />
+          <Button type="submit" disabled={!value.trim() || patch.isPending}>
+            Save
+          </Button>
+          {isSet && (
+            <Button variant="ghost" onClick={() => patch.mutate({ [k]: null })}>
+              Clear
+            </Button>
+          )}
+        </form>
+      )}
+      <ErrorText>{patch.error ? errorMessage(patch.error) : null}</ErrorText>
+    </div>
+  );
+}
+
+function MetadataKeys({ s, admin }: { s: SettingsData; admin: boolean }) {
+  const providers = useQuery({ queryKey: ['providers'], queryFn: () => unwrap(api.GET('/api/v1/lookup/providers')) });
+  return (
+    <Section title="Metadata sources" description="Sources without a key are hidden from lookups. MusicBrainz, Open Library and Google Books work without one.">
+      <div className="flex flex-wrap gap-1">
+        {providers.data?.filter((p) => !p.unofficial).map((p) => (
+          <Badge key={p.id} tone={p.enabled ? 'good' : 'neutral'}>
+            {p.name}: {p.enabled ? 'on' : 'off'}
+          </Badge>
+        ))}
+      </div>
+      {KEY_GROUPS.map((g) => (
+        <div key={g.title} className="space-y-2 border-t border-neutral-800 pt-4">
+          <h3 className="font-medium">{g.title}</h3>
+          {g.help && <p className="text-xs text-neutral-500">{g.help}</p>}
+          {g.keys.map(([k, label]) => (
+            <SecretInput key={k} k={k} label={label} s={s} admin={admin} />
+          ))}
+        </div>
+      ))}
+    </Section>
+  );
+}
+
+function Unofficial({ s, admin }: { s: SettingsData; admin: boolean }) {
+  const patch = usePatch();
+  const providers = useQuery({ queryKey: ['providers'], queryFn: () => unwrap(api.GET('/api/v1/lookup/providers')) });
+  const br = providers.data?.find((p) => p.id === 'bluray_com');
+  const v = s.values as Record<string, unknown>;
+  const [interval, setInterval_] = useState(String(v.blurayComMinIntervalSeconds ?? 2));
+  return (
+    <Section
+      title="Unofficial providers"
+      description={
+        <>
+          <Badge tone="warn">Unofficial — may break</Badge> These sources have no public API. Hardcopy makes the same requests their own app makes, with your own
+          account. This is against their terms of service; use at your own risk. Each disc costs one request, then it is cached forever.
+        </>
+      }
+    >
+      <div className="space-y-3">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <h3 className="font-medium">Blu-ray.com (movies, TV)</h3>
+            <p className="text-xs text-neutral-500">{br?.note}</p>
+          </div>
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={v.blurayComEnabled === true}
+              disabled={!admin || s.envOverrides.includes('blurayComEnabled')}
+              onChange={(e) => patch.mutate({ blurayComEnabled: e.target.checked })}
+            />
+            Enabled
+          </label>
+        </div>
+        <SecretInput k="blurayComSecret" label="App signing key (required)" s={s} admin={admin} />
+        <p className="text-xs text-neutral-500">
+          Required. The My Movies app signs its requests with a key that is not shipped with Hardcopy. Supply it from your own copy of the app. Lookups stay off
+          until it is set. See the provider README.
+        </p>
+        <SecretInput k="blurayComUsername" label="Blu-ray.com username (optional)" s={s} admin={admin} />
+        <SecretInput k="blurayComPassword" label="Blu-ray.com password (optional)" s={s} admin={admin} />
+        {admin && (
+          <form
+            className="flex items-end gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              patch.mutate({ blurayComMinIntervalSeconds: Number(interval) });
+            }}
+          >
+            <Field label="Seconds between requests" hint="2 minimum; can only be made slower" className="flex-1">
+              <Input inputMode="decimal" value={interval} onChange={(e) => setInterval_(e.target.value)} />
+            </Field>
+            <Button type="submit">Save</Button>
+          </form>
+        )}
+        <ErrorText>{patch.error ? errorMessage(patch.error) : null}</ErrorText>
+      </div>
+    </Section>
+  );
+}
+
+function Tokens() {
+  const qc = useQueryClient();
+  const [name, setName] = useState('');
+  const [created, setCreated] = useState<string | null>(null);
+  const list = useQuery({ queryKey: ['tokens'], queryFn: () => unwrap(api.GET('/api/v1/tokens')) });
+  const create = useMutation({
+    mutationFn: () => unwrap(api.POST('/api/v1/tokens', { body: { name: name.trim() } })),
+    onSuccess: (t) => {
+      setCreated(t.token);
+      setName('');
+      void qc.invalidateQueries({ queryKey: ['tokens'] });
+    },
+  });
+  const revoke = useMutation({
+    mutationFn: (id: number) => unwrap(api.DELETE('/api/v1/tokens/{id}', { params: { path: { id } } })),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['tokens'] }),
+  });
+  return (
+    <Section
+      title="API tokens"
+      description={
+        <>
+          For scripts and apps. Send as <code className="text-neutral-200">Authorization: Bearer &lt;token&gt;</code>. API docs:{' '}
+          <a href="/api/docs" className="text-accent underline">
+            /api/docs
+          </a>
+        </>
+      }
+    >
+      <form
+        className="flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (name.trim()) create.mutate();
+        }}
+      >
+        <Input placeholder="Token name, e.g. Android phone" value={name} onChange={(e) => setName(e.target.value)} aria-label="Token name" />
+        <Button type="submit" disabled={!name.trim()}>
+          Create
+        </Button>
+      </form>
+      {created && (
+        <div className="space-y-2 rounded-lg border border-accent/40 bg-accent/10 p-3">
+          <p className="text-sm">Copy this token now. It will not be shown again.</p>
+          <code className="block overflow-x-auto rounded bg-neutral-950 p-2 font-mono text-sm break-all" data-testid="new-token">
+            {created}
+          </code>
+          <div className="flex gap-2">
+            <Button onClick={() => navigator.clipboard?.writeText(created)}>Copy</Button>
+            <Button variant="ghost" onClick={() => setCreated(null)}>
+              Done
+            </Button>
+          </div>
+        </div>
+      )}
+      <ul className="divide-y divide-neutral-800">
+        {list.data?.map((t) => (
+          <li key={t.id} className="flex items-center justify-between gap-2 py-2 text-sm">
+            <div>
+              <div className="font-medium">{t.name}</div>
+              <div className="text-xs text-neutral-500">
+                <span className="font-mono">{t.prefix}…</span> · created {new Date(t.createdAt).toLocaleDateString()}
+                {t.lastUsedAt && ` · last used ${new Date(t.lastUsedAt).toLocaleDateString()}`}
+              </div>
+            </div>
+            <Button variant="ghost" onClick={() => confirm(`Revoke “${t.name}”?`) && revoke.mutate(t.id)}>
+              Revoke
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </Section>
+  );
+}
+
+function Users() {
+  const qc = useQueryClient();
+  const me = useMe();
+  const [form, setForm] = useState({ username: '', password: '', isAdmin: false });
+  const list = useQuery({ queryKey: ['users'], queryFn: () => unwrap(api.GET('/api/v1/users')) });
+  const create = useMutation({
+    mutationFn: () => unwrap(api.POST('/api/v1/users', { body: form })),
+    onSuccess: () => {
+      setForm({ username: '', password: '', isAdmin: false });
+      void qc.invalidateQueries({ queryKey: ['users'] });
+    },
+  });
+  const remove = useMutation({
+    mutationFn: (id: number) => unwrap(api.DELETE('/api/v1/users/{id}', { params: { path: { id } } })),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['users'] }),
+  });
+  return (
+    <Section title="Household users">
+      <ul className="divide-y divide-neutral-800">
+        {list.data?.map((u) => (
+          <li key={u.id} className="flex items-center justify-between py-2 text-sm">
+            <span>
+              {u.username} {u.isAdmin && <Badge>admin</Badge>} {u.id === me.id && <Badge tone="accent">you</Badge>}
+            </span>
+            {u.id !== me.id && (
+              <Button variant="ghost" onClick={() => confirm(`Delete user ${u.username}?`) && remove.mutate(u.id)}>
+                Delete
+              </Button>
+            )}
+          </li>
+        ))}
+      </ul>
+      <form
+        className="grid gap-2 sm:grid-cols-[1fr_1fr_auto_auto]"
+        onSubmit={(e) => {
+          e.preventDefault();
+          create.mutate();
+        }}
+      >
+        <Input placeholder="Username" value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} aria-label="New username" />
+        <Input type="password" placeholder="Password (8+)" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} aria-label="New user password" />
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={form.isAdmin} onChange={(e) => setForm({ ...form, isAdmin: e.target.checked })} /> Admin
+        </label>
+        <Button type="submit" disabled={!form.username || form.password.length < 8}>
+          Add user
+        </Button>
+      </form>
+      <ErrorText>{[create.error, remove.error].filter(Boolean).map((e) => errorMessage(e)).join(' ')}</ErrorText>
+    </Section>
+  );
+}
+
+function Account() {
+  const qc = useQueryClient();
+  const toast = useToast();
+  const me = useMe();
+  const [pw, setPw] = useState({ currentPassword: '', newPassword: '' });
+  const change = useMutation({
+    mutationFn: () => unwrap(api.POST('/api/v1/auth/password', { body: pw })),
+    onSuccess: () => {
+      setPw({ currentPassword: '', newPassword: '' });
+      toast('Password changed');
+    },
+  });
+  const logout = useMutation({
+    mutationFn: () => unwrap(api.POST('/api/v1/auth/logout')),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['me'] }),
+  });
+  return (
+    <Section title="Account" description={`Signed in as ${me.username}`}>
+      <form
+        className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]"
+        onSubmit={(e) => {
+          e.preventDefault();
+          change.mutate();
+        }}
+      >
+        <Input type="password" autoComplete="current-password" placeholder="Current password" value={pw.currentPassword} onChange={(e) => setPw({ ...pw, currentPassword: e.target.value })} aria-label="Current password" />
+        <Input type="password" autoComplete="new-password" placeholder="New password" value={pw.newPassword} onChange={(e) => setPw({ ...pw, newPassword: e.target.value })} aria-label="New password" />
+        <Button type="submit" disabled={!pw.currentPassword || pw.newPassword.length < 8}>
+          Change password
+        </Button>
+      </form>
+      <ErrorText>{change.error ? errorMessage(change.error) : null}</ErrorText>
+      <Button variant="secondary" onClick={() => logout.mutate()}>
+        Sign out
+      </Button>
+    </Section>
+  );
+}
+
+export function SettingsPage() {
+  const me = useMe();
+  const s = useQuery({ queryKey: ['settings'], queryFn: loadSettings });
+  if (s.isPending) return <Spinner />;
+  if (s.isError) return <ErrorText>{errorMessage(s.error)}</ErrorText>;
+  return (
+    <div className="space-y-4">
+      <h1 className="text-xl font-semibold">Settings</h1>
+      {!me.isAdmin && <p className="text-sm text-neutral-400">Only admins can change server settings.</p>}
+      <GeneralSettings s={s.data} admin={me.isAdmin} />
+      <MetadataKeys s={s.data} admin={me.isAdmin} />
+      <Unofficial s={s.data} admin={me.isAdmin} />
+      <ExportSection />
+      <Tokens />
+      {me.isAdmin && <Users />}
+      <Account />
+    </div>
+  );
+}

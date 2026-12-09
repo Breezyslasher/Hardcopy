@@ -1,0 +1,100 @@
+# API conventions
+
+Base path: `/api/v1`. The OpenAPI document at `/api/docs/json` is the source of
+truth; it is generated from the Zod schemas used for validation.
+
+## Authentication
+
+- **Web UI:** `POST /auth/login` sets an HTTP-only signed session cookie
+  (`hardcopy_session`, 30 days). `POST /auth/logout` ends it.
+- **API clients:** send `Authorization: Bearer <token>`. Create tokens in Settings
+  (`POST /tokens`) or exchange credentials directly with `POST /auth/token`.
+  The token is returned once; only its SHA-256 hash is stored.
+- **First boot:** `GET /setup` returns `{ "needsSetup": true }` until the admin
+  account is created with `POST /setup`.
+
+## Lists
+
+Every list endpoint accepts `page` (from 1), `pageSize` (1-200, default 50),
+`sort` (endpoint-specific) and `order` (`asc` | `desc`), and returns:
+
+```json
+{ "items": [], "total": 0, "page": 1, "pageSize": 50 }
+```
+
+Multi-value filters take comma-separated values: `?type=movie,tv`.
+
+## Errors
+
+```json
+{ "error": "validation_error", "message": "...", "details": [] }
+```
+
+Codes: `validation_error` / `bad_request` (400), `unauthorized` /
+`invalid_credentials` (401), `forbidden` (403), `not_found` (404), `conflict` (409).
+
+## Data model
+
+- **Work** — the title as a thing (`type`: movie, tv, music, book, manga, comic, game, other).
+- **Edition** — a release of a work. `format` must be valid for the work's type
+  (see `GET /enums`). `details` holds type-specific fields validated per type, e.g.
+  `{ "platform": "..." }` (required for games), `{ "seasons": [1, 2] }` for TV,
+  `{ "tracks": [...] }` for music.
+- **Copy** — a physical item you own: media and packaging condition graded
+  separately, `completeness` (sealed / complete / loose / incomplete) plus
+  `missingItems`, purchase details, storage location, tags and collections.
+  Responses embed the copy's `edition` and `work`.
+- **Collection** — user-defined shelf or box; membership via
+  `POST /collections/{id}/copies` or a copy's `collectionIds`.
+
+Money is integer minor units (`purchasePriceCents`) plus an ISO-4217 currency.
+Dates are `YYYY`, `YYYY-MM` or `YYYY-MM-DD`; timestamps are ISO-8601 UTC.
+
+## Barcodes and lookups
+
+Barcodes are normalized to digits (and `X`). Saving an edition with a barcode
+records a user-confirmed entry in the local barcode cache, so the next scan of
+that barcode resolves instantly.
+
+The scan flow:
+
+1. `GET /barcode/{code}?type=movie` returns `status` (`confident`, `ambiguous`,
+   `none`) and `matches`, each with `source`, `confidence`, `editionId` (set for
+   editions already in the catalog) and a `candidate` with `work` and `edition`
+   fields ready to pre-fill a form.
+2. `POST /catalog/add` with the chosen candidate's `work` and `edition` (edited
+   as needed), the `barcode`, the match `source`, and optionally a `copy`.
+   For a local match, send `editionId` instead.
+
+Other endpoints: `GET /lookup/providers`, `GET /lookup/search?q=&type=`,
+`GET /lookup/{provider}/{sourceId}` for full details, `POST /barcode/confirm`
+to link a barcode to an existing edition, and
+`DELETE /barcode/{code}/editions/{editionId}` to forget a match.
+See [providers.md](providers.md) for the resolution chain.
+
+## Values
+
+Values are stored as an append-only history of price points (`source`,
+`valueCents`, `currency`, optional `conditionBasis`, `recordedAt`).
+
+- `POST /copies/{id}/values` records a manual value for one copy;
+  `POST /editions/{id}/values` records one for every copy of an edition.
+  `currency` defaults to the currency setting and `recordedAt` to now.
+- A copy's `currentValue` is its newest own price point, or else the newest
+  edition-level one. `GET /copies/{id}/values` returns `current` and the full
+  `history` (copy and edition points, newest first).
+- `DELETE /values/{id}` deletes a manual value. Values from automatic sources
+  cannot be deleted.
+- `GET /stats/summary` returns copy and work counts, total value and total paid
+  per currency, and copies and value by media type.
+
+## Export
+
+- `GET /export/json` is a lossless backup: works, editions, copies, collections,
+  price history, wishlist and the local barcode cache. Users, API tokens and
+  settings (which hold API keys) are never included.
+- `GET /export/csv` is one row per copy with its work, edition, collections,
+  tags and current value. Cells that start with `=`, `+`, `-` or `@` are
+  prefixed with `'` so spreadsheets do not run them as formulas.
+
+Both are sent as file downloads (`Content-Disposition: attachment`).
