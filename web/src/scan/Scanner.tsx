@@ -103,6 +103,45 @@ type CameraState = { kind: 'starting' } | { kind: 'running'; torch: boolean } | 
  * Live camera barcode scanner. Calls onDetected once per detection; the parent
  * unmounts or pauses it while the result is shown.
  */
+/**
+ * Opens the back camera. Some phones (Firefox on Android, phones with several back
+ * lenses) refuse the first choice with "Starting videoinput failed" (NotReadableError)
+ * even when nothing else has the camera, so this falls back to plainer settings and then
+ * to each camera in turn. Permission and no-camera errors are thrown straight away.
+ */
+async function openCamera(): Promise<MediaStream> {
+  const attempts: MediaTrackConstraints[] = [
+    { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+    { facingMode: { ideal: 'environment' } },
+    {},
+  ];
+  let lastError: unknown;
+  const tryOpen = async (video: MediaTrackConstraints | true) => {
+    try {
+      return await navigator.mediaDevices.getUserMedia({ video, audio: false });
+    } catch (err) {
+      const name = (err as Error).name;
+      if (name === 'NotAllowedError' || name === 'SecurityError') throw err;
+      lastError = err;
+      // Give the browser a moment to release a camera it failed to start.
+      await new Promise((r) => setTimeout(r, 300));
+      return null;
+    }
+  };
+  for (const video of attempts) {
+    const stream = await tryOpen(Object.keys(video).length ? video : true);
+    if (stream) return stream;
+  }
+  // Each camera by id, back cameras first.
+  const devices = (await navigator.mediaDevices.enumerateDevices().catch(() => [])).filter((d) => d.kind === 'videoinput' && d.deviceId);
+  devices.sort((a, b) => Number(/back|rear|environment/i.test(b.label)) - Number(/back|rear|environment/i.test(a.label)));
+  for (const d of devices) {
+    const stream = await tryOpen({ deviceId: { exact: d.deviceId } });
+    if (stream) return stream;
+  }
+  throw lastError;
+}
+
 export function Scanner({ onDetected }: { onDetected: (code: string) => void }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [state, setState] = useState<CameraState>({ kind: 'starting' });
@@ -132,10 +171,7 @@ export function Scanner({ onDetected }: { onDetected: (code: string) => void }) 
         return;
       }
       try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
-          audio: false,
-        });
+        stream = await openCamera();
       } catch (err) {
         const name = (err as Error).name;
         const reason =
@@ -143,7 +179,7 @@ export function Scanner({ onDetected }: { onDetected: (code: string) => void }) 
             ? 'No camera found on this device. Choose a photo of the barcode or type the number below. On a phone, open this page there to scan live.'
             : name === 'NotAllowedError'
               ? 'Camera access was blocked. Allow the camera for this site in the browser settings, or choose a photo or type the number below.'
-              : `Camera not available: ${(err as Error).message}`;
+              : `Camera not available: ${(err as Error).message}. Close other apps or tabs using the camera and reload, or choose a photo or type the number below.`;
         setState({ kind: 'unavailable', reason });
         return;
       }
