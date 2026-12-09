@@ -72,6 +72,13 @@ to link a barcode to an existing edition, and
 `DELETE /barcode/{code}/editions/{editionId}` to forget a match.
 See [providers.md](providers.md) for the resolution chain.
 
+- `POST /editions/{id}/cover/find` looks the edition barcode up remotely and
+  stores the first cover found.
+- `POST /works/{id}/split-volumes` (books, manga, comics) looks each edition
+  barcode up remotely and moves editions whose title names a different volume
+  to that volume's own title. Open Library gives a whole series one work id,
+  so volumes saved before this was handled may share a title.
+
 ## Values
 
 Values are stored as an append-only history of price points (`source`,
