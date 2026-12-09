@@ -62,6 +62,47 @@ export function discogsFormat(names: string[], descriptions: string[]): string |
   return null;
 }
 
+/** Discogs country names that count as "home" for a region code from the language setting. */
+const HOME_COUNTRIES: Record<string, string[]> = {
+  US: ['US', 'USA & Canada', 'North America (inc Mexico)'],
+  CA: ['Canada', 'USA & Canada', 'North America (inc Mexico)'],
+  GB: ['UK', 'UK & Ireland', 'UK & Europe', 'UK, Europe & US'],
+  IE: ['Ireland', 'UK & Ireland', 'UK & Europe'],
+  AU: ['Australia', 'Australia & New Zealand', 'Australasia'],
+  NZ: ['New Zealand', 'Australia & New Zealand', 'Australasia'],
+  DE: ['Germany', 'Europe', 'Germany, Austria, & Switzerland'],
+  FR: ['France', 'Europe'],
+  IT: ['Italy', 'Europe'],
+  ES: ['Spain', 'Europe'],
+  NL: ['Netherlands', 'Europe', 'Benelux'],
+  JP: ['Japan'],
+};
+
+/** Region code from the language setting ("en-US" -> "US"), else the eBay marketplace ("EBAY_GB" -> "GB"). */
+export function homeRegion(settings: { language?: string | null; ebayMarketplace?: string | null }): string {
+  const fromLang = /[-_]([A-Za-z]{2})$/.exec(settings.language ?? '')?.[1];
+  const fromEbay = /^EBAY_([A-Z]{2})$/.exec(settings.ebayMarketplace ?? '')?.[1];
+  return (fromLang ?? fromEbay ?? 'US').toUpperCase();
+}
+
+/**
+ * Orders pressings that share a barcode: releases from the user's region
+ * first, unofficial releases (bootlegs) last; otherwise Discogs' order.
+ */
+/** Whether a Discogs country counts as the user's own region. */
+export function isHomeCountry(country: string | undefined | null, region: string): boolean {
+  return !!country && (HOME_COUNTRIES[region] ?? [region]).includes(country);
+}
+
+export function rankPressings<T extends { country?: string; format?: string[] }>(results: T[], region: string): T[] {
+    const score = (r: T) =>
+    (isHomeCountry(r.country, region) ? 2 : 0) - ((r.format ?? []).some((f) => /unofficial/i.test(f)) ? 3 : 0);
+  return results
+    .map((r, i) => ({ r, i, s: score(r) }))
+    .sort((a, b) => b.s - a.s || a.i - b.i)
+    .map((x) => x.r);
+}
+
 function fromSearch(r: SearchResult): Candidate {
   const [artist, title] = splitTitle(r.title);
   const formats = r.format ?? [];
@@ -146,7 +187,7 @@ export const discogs: MetadataProvider = {
     const res = await ctx.http.json<{ results: SearchResult[] }>('discogs', `${API}/database/search?${params}`, {
       headers: headers(ctx),
     });
-    return (res?.results ?? []).map(fromSearch);
+    return rankPressings(res?.results ?? [], homeRegion(ctx.settings)).map(fromSearch);
   },
 
   async lookupBarcode(ctx, code) {

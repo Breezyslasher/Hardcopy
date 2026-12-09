@@ -168,3 +168,27 @@ export function startPriceRefresh(
     if (timer) clearTimeout(timer);
   };
 }
+
+// Background valuations started by adding a copy; awaited on shutdown.
+const pending = new Set<Promise<unknown>>();
+
+/**
+ * Values a newly added copy without making the caller wait: asks every enabled
+ * source that applies, once. Errors are logged, never thrown.
+ */
+export function valueNewCopy(db: Db, http: HttpClient, copyId: number, log: { warn: (o: object, msg: string) => void }) {
+  const ctx: ProviderContext = { settings: getAllSettings(db), http };
+  const p = refreshCopyValue(db, ctx, copyId)
+    .then((results) => {
+      for (const r of results ?? []) if (r.status === 'error') log.warn({ source: r.source, err: r.message }, 'automatic value failed');
+    })
+    .catch((err) => log.warn({ err: (err as Error).message }, 'automatic value failed'))
+    .finally(() => pending.delete(p));
+  pending.add(p);
+  return p;
+}
+
+/** Waits for background valuations (tests, shutdown). */
+export async function settlePricing() {
+  await Promise.all([...pending]);
+}

@@ -73,12 +73,24 @@ describe('ISBN chain', () => {
 });
 
 describe('music chain', () => {
+  it('keeps the pick list when no pressing is from the home region', async () => {
+    await start([{ match: ['api.discogs.com/database/search'], fixture: 'discogs-barcode-two-pressings.json' }], {
+      discogsToken: 'fake-token',
+      language: 'de-DE',
+    });
+    const r = await resolve('000000000017');
+    expect(r.status).toBe('ambiguous');
+    expect(r.matches.every((m: { confidence: number }) => m.confidence === 0.7)).toBe(true);
+  });
+
   it('returns a pick list when pressings share a barcode', async () => {
     await start([{ match: ['api.discogs.com/database/search'], fixture: 'discogs-barcode-two-pressings.json' }], {
       discogsToken: 'fake-token',
     });
     const r = await resolve('000000000017');
-    expect(r.status).toBe('ambiguous');
+    // The only US pressing is picked for a US user; the UK one stays on the list.
+    expect(r.status).toBe('confident');
+    expect(r.matches.map((m: { confidence: number }) => m.confidence)).toEqual([0.86, 0.7]);
     expect(r.matches).toHaveLength(2);
     expect(r.matches.map((m: { candidate: { edition: { details: { country: string } } } }) => m.candidate.edition.details.country)).toEqual(['US', 'UK']);
 

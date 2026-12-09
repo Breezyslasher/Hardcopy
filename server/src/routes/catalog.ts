@@ -1,4 +1,5 @@
 import { and, eq, or, sql, type SQL } from 'drizzle-orm';
+import { valueNewCopy } from '../pricing/index.js';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import type { Db } from '../db/index.js';
@@ -148,6 +149,9 @@ export const catalogRoutes: FastifyPluginAsyncZod = async (app) => {
         const copyId = body.copy ? createCopy(tx, edition.id, body.copy) : null;
         return { work, edition, copyId, createdWork, createdEdition };
       });
+
+      // Value the new copy in the background (one request per enabled source).
+      if (result.copyId) void valueNewCopy(db, app.http, result.copyId, request.log);
 
       return reply.code(201).send({
         work: toWork(result.work),

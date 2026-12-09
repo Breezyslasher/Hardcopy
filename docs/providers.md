@@ -33,7 +33,12 @@ Not yet implemented: Hardcover, AniList / MangaDex, Comic Vine, PriceCharting
    - ISBN (978/979 or a valid ISBN-10), type book / manga / comic or none:
      Open Library -> Google Books. Confidence 0.95.
    - Music: Discogs -> MusicBrainz. One result 0.9 / 0.85; several pressings
-     sharing a barcode come back as a pick list at 0.7 / 0.65.
+     sharing a barcode come back as a pick list at 0.7 / 0.65. Discogs
+     pressings are ordered with the user's region first (the region of the
+     `language` setting, e.g. en-US -> US, else the eBay marketplace) and
+     unofficial releases last. When exactly one is an official release from
+     that region it gets 0.86, so the scan opens it directly; Back shows the
+     rest.
    - Movie / TV: Blu-ray.com first when enabled (exact edition, 0.95 for a
      single match; the work is enriched from TMDB), then as below.
    - Movie, TV, game, comic (no ISBN), other: UPC lookup -> title parser ->

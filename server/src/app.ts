@@ -30,6 +30,7 @@ import { lookupRoutes } from './routes/lookup.js';
 import { valueRoutes } from './routes/values.js';
 import { exportRoutes } from './routes/export.js';
 import { type FetchLike, HttpClient } from './providers/http.js';
+import { settlePricing } from './pricing/index.js';
 
 export interface AppOptions {
   db: Db;
@@ -70,6 +71,8 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   app.decorate('config', opts.config);
   app.decorate('http', new HttpClient(opts.db, opts.fetch, { rateLimits: opts.rateLimits, retryDelayMs: opts.retryDelayMs }));
   app.decorateRequest('user', null);
+  // Let background valuations of new copies finish before the database goes away.
+  app.addHook('onClose', async () => settlePricing());
 
   // Accept an empty body sent with `Content-Type: application/json` (common in
   // HTTP clients for body-less POSTs such as logout); keep Fastify's safe parser otherwise.
