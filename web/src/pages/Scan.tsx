@@ -152,6 +152,9 @@ export function ScanPage() {
         <p className="font-mono text-sm text-neutral-400">
           {res.barcode} {!res.validChecksum && <Badge tone="warn">checksum invalid: check the digits</Badge>}
         </p>
+        {!!res.sourcesTried.length && (
+          <p className="text-xs text-neutral-500">Checked: {res.sourcesTried.map(sourceLabel).join(' → ')}</p>
+        )}
         {res.issueNeeded && (
           <form
             className="space-y-2"

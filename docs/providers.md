@@ -38,7 +38,8 @@ Not yet implemented: Hardcover, AniList / MangaDex, Comic Vine, PriceCharting
    - Music: Discogs -> MusicBrainz. One result 0.9 / 0.85; several pressings
      sharing a barcode come back as a pick list at 0.7 / 0.65. Discogs
      pressings are ordered with the user's region first (the region of the
-     `language` setting, e.g. en-US -> US, else the eBay marketplace) and
+     `language` setting, e.g. en-US -> US, else the eBay marketplace), then a
+     neighboring region (US/Canada, UK/Ireland, Australia/New Zealand), and
      unofficial releases last. When exactly one is an official release from
      that region it gets 0.86, so the scan opens it directly; Back shows the
      rest.
@@ -64,7 +65,9 @@ Not yet implemented: Hardcover, AniList / MangaDex, Comic Vine, PriceCharting
      list at 0.75.
    - Movie, TV, game, comic (no ISBN), other: UPC lookup -> title parser ->
      TMDB (movie/TV) or IGDB (game). Confidence 0.35-0.8 from title similarity,
-     year and platform. Without a metadata key the parsed product name itself is
+     year and platform. For movies and TV, when exactly one TMDB result has
+     the product's exact title (and its year, when the name has one) it gets
+     0.85 and opens directly; a remake sharing the title keeps the pick list. Without a metadata key the parsed product name itself is
      offered at 0.3.
    - No type given: music sources first (they answer barcodes directly), then
      Blu-ray.com when enabled, then the UPC lookup.

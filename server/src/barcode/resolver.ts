@@ -14,7 +14,7 @@ import { Candidate, type MetadataProvider, type ProviderContext } from '../provi
 import { upcitemdbLookup, type UpcProduct } from '../providers/upcitemdb.js';
 import { blurayCom } from '../providers/unofficial/bluray-com/index.js';
 import { type BarcodeInfo, classify, looksLikeComic } from './codes.js';
-import { titleSimilarity } from './similarity.js';
+import { normalizeTitle, titleSimilarity } from './similarity.js';
 import { gameFormatForPlatform, type ParsedTitle, parseProductTitle } from './title-parser.js';
 
 /** At or above this, the UI offers a one-tap "Save". */
@@ -364,6 +364,15 @@ async function upcChain(run: Run, code: string, hint: MediaType | undefined) {
       .filter((x) => x.sim >= 0.5)
       .sort((a, b) => b.score - a.score)
       .slice(0, 3);
+    // One clear winner: exactly one result has the product's exact title (and its year, when the
+    // product name has one). A remake or reboot with the same title keeps the pick list.
+    const exact = results.filter((c) => normalizeTitle(c.work.title) === normalizeTitle(parsed.title));
+    const winner =
+      (type === 'movie' || type === 'tv') && exact.length === 1 && (!parsed.year || exact[0]!.work.year === parsed.year) ? exact[0] : null;
+    if (winner) {
+      for (const x of scored) if (x.c === winner) x.score = HIGH_CONFIDENCE;
+      scored.sort((a, b) => b.score - a.score);
+    }
     if (scored.length) {
       for (const { c, score } of scored) {
         run.matches.push({

@@ -200,8 +200,9 @@ describe('Discogs pressing order', () => {
       { id: 4, country: 'US', format: ['CD'] },
       { id: 5, country: 'Malaysia', format: ['CD'] },
     ];
-    expect(rankPressings(rows, 'US').map((r) => r.id)).toEqual([4, 2, 3, 5, 1]);
-    expect(rankPressings(rows, 'CA').map((r) => r.id)).toEqual([3, 2, 4, 5, 1]);
+    expect(rankPressings(rows, 'US').map((r) => r.id)).toEqual([4, 3, 2, 5, 1]);
+    expect(rankPressings(rows, 'CA').map((r) => r.id)).toEqual([3, 4, 2, 5, 1]);
+    expect(rankPressings(rows, 'DE').map((r) => r.id)).toEqual([2, 3, 4, 5, 1]);
     expect(homeRegion({ language: 'en-US' })).toBe('US');
     expect(homeRegion({ language: 'en-GB' })).toBe('GB');
     expect(homeRegion({ language: 'en', ebayMarketplace: 'EBAY_AU' })).toBe('AU');

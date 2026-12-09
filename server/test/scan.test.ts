@@ -83,6 +83,39 @@ describe('music chain', () => {
     expect(r.matches.every((m: { confidence: number }) => m.confidence === 0.7)).toBe(true);
   });
 
+  it('orders scanned pressings home region first, neighbors next and bootlegs last', async () => {
+    const row = (id: number, country: string, format: string[]) => ({
+      id,
+      type: 'release',
+      title: 'Test Artist - Test Album',
+      country,
+      format,
+      label: ['Fake Records'],
+      barcode: ['000000000017'],
+      year: '2007',
+    });
+    await start(
+      [
+        {
+          match: ['api.discogs.com/database/search'],
+          body: {
+            results: [
+              row(1, 'Russia', ['CD', 'Album', 'Unofficial Release']),
+              row(2, 'Philippines', ['CD']),
+              row(3, 'Canada', ['CD']),
+              row(4, 'US', ['CD']),
+            ],
+          },
+        },
+      ],
+      { discogsToken: 'fake-token' },
+    );
+    const r = await resolve('000000000017');
+    const countries = r.matches.map((m: { candidate: { edition: { details: { country: string } } } }) => m.candidate.edition.details.country);
+    expect(countries).toEqual(['US', 'Canada', 'Philippines', 'Russia']);
+    expect(r.status).toBe('confident');
+  });
+
   it('returns a pick list when pressings share a barcode', async () => {
     await start([{ match: ['api.discogs.com/database/search'], fixture: 'discogs-barcode-two-pressings.json' }], {
       discogsToken: 'fake-token',
@@ -139,9 +172,11 @@ describe('UPC fallback chain', () => {
     );
     const r = await resolve('000000000031', 'movie');
     expect(r.parsedTitle).toMatchObject({ title: 'Test Movie', year: 1999, format: '4k_uhd', markers: ['Steelbook'] });
-    expect(r.status).toBe('ambiguous');
+    // Exactly one result has the exact title and year, so it opens directly.
+    expect(r.status).toBe('confident');
     expect(r.matches[0]).toMatchObject({
       source: 'tmdb',
+      confidence: 0.85,
       candidate: {
         sourceId: 'movie/900001',
         edition: { format: '4k_uhd', barcode: '000000000031', editionName: 'Steelbook', details: { steelbook: true } },
@@ -158,6 +193,23 @@ describe('UPC fallback chain', () => {
     expect(saved.edition.details).toEqual({ steelbook: true });
     const again = await resolve('0000000000031', 'movie'); // EAN-13 spelling of the same UPC
     expect(again.matches[0]).toMatchObject({ source: 'local', editionId: saved.edition.id });
+  });
+
+  it('movie: keeps the pick list when a remake shares the exact title', async () => {
+    const movie = (id: number, title: string, date: string) => ({ id, title, release_date: date, overview: '', poster_path: null });
+    await start(
+      [
+        {
+          match: ['upcitemdb.com'],
+          body: { code: 'OK', total: 1, items: [{ upc: '000000000048', title: 'Test Remake [Blu-ray]' }] },
+        },
+        { match: ['/search/movie'], body: { results: [movie(900010, 'Test Remake', '1980-01-01'), movie(900011, 'Test Remake', '2012-01-01')] } },
+      ],
+      { tmdbApiKey: 'fake-key' },
+    );
+    const r = await resolve('000000000048', 'movie');
+    expect(r.status).toBe('ambiguous');
+    expect(r.matches).toHaveLength(2);
   });
 
   it('game: platform, physical format and region come from the barcode and name', async () => {
