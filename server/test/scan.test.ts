@@ -250,6 +250,23 @@ describe('catalog/add', () => {
     expect(second.copy.editionId).toBe(first.edition.id);
   });
 
+  it('keeps volumes apart when a source gives them one work id', async () => {
+    await start([]);
+    const add = (title: string, isbn: string) =>
+      c.req('POST', '/catalog/add', {
+        work: { type: 'manga', title, externalIds: { openlibrary_work: 'OL900001W' } },
+        edition: { format: 'tankobon', barcode: isbn, externalIds: { isbn } },
+      });
+    const v2 = (await add('Test Manga, Vol. 2', '9780000000002')).json();
+    const v1 = (await add('Test Manga, Vol. 1', '9780000000001')).json();
+    expect(v1.createdWork).toBe(true);
+    expect(v1.work.title).toBe('Test Manga, Vol. 1');
+    expect(v1.work.id).not.toBe(v2.work.id);
+    const again = (await add('Test Manga, Volume 1', '9780000000001')).json();
+    expect(again).toMatchObject({ createdWork: false, createdEdition: false });
+    expect(again.work.id).toBe(v1.work.id);
+  });
+
   it('validates the edition against the work type', async () => {
     await start([]);
     const res = await c.req('POST', '/catalog/add', { work: { type: 'game', title: 'Test Game' }, edition: { format: 'disc' } });

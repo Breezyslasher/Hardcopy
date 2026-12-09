@@ -77,6 +77,8 @@ function EditEdition({ copy, onDone }: { copy: Copy; onDone: () => void }) {
     barcode: e.barcode ?? '',
     coverUrl: e.coverUrl ?? '',
   });
+  // Split this edition off into a title of its own (e.g. a volume filed under another volume).
+  const [split, setSplit] = useState(false);
   const printTypes = ['book', 'comic', 'manga'] as const;
   const canRetype = (printTypes as readonly string[]).includes(w.type);
   const formats = enums.data?.formats[s.type] ?? null;
@@ -86,16 +88,34 @@ function EditEdition({ copy, onDone }: { copy: Copy; onDone: () => void }) {
       const year = s.year.trim() ? Number(s.year) : null;
       // A type change converts every edition of the work on the server; the
       // format chosen here is then applied to this edition.
-      await unwrap(
-        api.PATCH('/api/v1/works/{id}', {
-          params: { path: { id: w.id } },
-          body: { title: s.title.trim(), year: Number.isInteger(year) ? year : null, ...(s.type !== w.type ? { type: s.type } : {}) },
-        }),
-      );
+      let workId: number | undefined;
+      if (split) {
+        const created = await unwrap(
+          api.POST('/api/v1/works', {
+            body: {
+              type: s.type,
+              title: s.title.trim(),
+              year: Number.isInteger(year) ? year : null,
+              creators: w.creators,
+              coverUrl: s.coverUrl.trim() || null,
+              externalIds: w.externalIds,
+            },
+          }),
+        );
+        workId = created.id;
+      } else {
+        await unwrap(
+          api.PATCH('/api/v1/works/{id}', {
+            params: { path: { id: w.id } },
+            body: { title: s.title.trim(), year: Number.isInteger(year) ? year : null, ...(s.type !== w.type ? { type: s.type } : {}) },
+          }),
+        );
+      }
       await unwrap(
         api.PATCH('/api/v1/editions/{id}', {
           params: { path: { id: e.id } },
           body: {
+            ...(workId ? { workId } : {}),
             format: s.format,
             editionName: s.editionName.trim() || null,
             region: s.region.trim() || null,
@@ -121,11 +141,21 @@ function EditEdition({ copy, onDone }: { copy: Copy; onDone: () => void }) {
   return (
     <div className="space-y-4">
       <p className="text-xs text-neutral-500">Changes apply to every copy of this edition.</p>
+      <label className="flex items-start gap-2 text-sm">
+        <input type="checkbox" className="mt-1" checked={split} onChange={(ev) => setSplit(ev.target.checked)} />
+        <span>
+          Make this edition a separate title
+          <span className="block text-xs text-neutral-500">
+            For an edition filed under the wrong title, e.g. Vol. 1 saved under Vol. 2. The title and year below go to a new
+            title for this edition only; other editions keep the current one.
+          </span>
+        </span>
+      </label>
       <div className="grid gap-4 sm:grid-cols-2">
         {f('title', 'Title')}
         {f('year', 'Year')}
         {canRetype && (
-          <Field label="Type" hint={s.type !== w.type ? 'Applies to every edition of this title' : undefined}>
+          <Field label="Type" hint={s.type !== w.type && !split ? 'Applies to every edition of this title' : undefined}>
             <Select
               value={s.type}
               onChange={(ev) => {
