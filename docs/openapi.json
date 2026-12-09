@@ -4128,10 +4128,11 @@
         }
       },
       "patch": {
-        "summary": "Update a work. Changing the type is refused while editions exist.",
+        "summary": "Update a work",
         "tags": [
           "works"
         ],
+        "description": "Changing the type is refused while editions exist, except between book, comic and manga: then every edition is converted (e.g. paperback to trade paperback; details fields the new type lacks are dropped).",
         "requestBody": {
           "required": true,
           "content": {

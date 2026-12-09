@@ -937,7 +937,10 @@ export interface paths {
         };
         options?: never;
         head?: never;
-        /** Update a work. Changing the type is refused while editions exist. */
+        /**
+         * Update a work
+         * @description Changing the type is refused while editions exist, except between book, comic and manga: then every edition is converted (e.g. paperback to trade paperback; details fields the new type lacks are dropped).
+         */
         patch: {
             parameters: {
                 query?: never;

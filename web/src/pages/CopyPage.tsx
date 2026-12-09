@@ -65,6 +65,7 @@ function EditEdition({ copy, onDone }: { copy: Copy; onDone: () => void }) {
   const e = copy.edition;
   const w = copy.work;
   const [s, set] = useState({
+    type: w.type,
     title: w.title,
     year: w.year?.toString() ?? '',
     format: e.format,
@@ -75,14 +76,19 @@ function EditEdition({ copy, onDone }: { copy: Copy; onDone: () => void }) {
     catalogNumber: e.catalogNumber ?? '',
     barcode: e.barcode ?? '',
   });
-  const formats = enums.data?.formats[w.type] ?? null;
+  const printTypes = ['book', 'comic', 'manga'] as const;
+  const canRetype = (printTypes as readonly string[]).includes(w.type);
+  const formats = enums.data?.formats[s.type] ?? null;
   const save = useMutation({
     mutationFn: async () => {
+      if (!s.format) throw new Error('Choose a format');
       const year = s.year.trim() ? Number(s.year) : null;
+      // A type change converts every edition of the work on the server; the
+      // format chosen here is then applied to this edition.
       await unwrap(
         api.PATCH('/api/v1/works/{id}', {
           params: { path: { id: w.id } },
-          body: { title: s.title.trim(), year: Number.isInteger(year) ? year : null },
+          body: { title: s.title.trim(), year: Number.isInteger(year) ? year : null, ...(s.type !== w.type ? { type: s.type } : {}) },
         }),
       );
       await unwrap(
@@ -116,9 +122,28 @@ function EditEdition({ copy, onDone }: { copy: Copy; onDone: () => void }) {
       <div className="grid gap-4 sm:grid-cols-2">
         {f('title', 'Title')}
         {f('year', 'Year')}
+        {canRetype && (
+          <Field label="Type" hint={s.type !== w.type ? 'Applies to every edition of this title' : undefined}>
+            <Select
+              value={s.type}
+              onChange={(ev) => {
+                const type = ev.target.value as typeof s.type;
+                const next = enums.data?.formats[type] ?? [];
+                set({ ...s, type, format: next.includes(s.format) ? s.format : '' });
+              }}
+            >
+              {printTypes.map((t) => (
+                <option key={t} value={t}>
+                  {typeLabel(t)}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        )}
         <Field label="Format">
           {formats ? (
             <Select value={s.format} onChange={(ev) => set({ ...s, format: ev.target.value })}>
+              {!s.format && <option value="">Choose format</option>}
               {formats.map((x) => (
                 <option key={x} value={x}>
                   {formatLabel(x)}
