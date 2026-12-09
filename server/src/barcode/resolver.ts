@@ -321,14 +321,16 @@ async function blurayChain(run: Run, code: string) {
 }
 
 /**
- * Blu-ray.com barcode results do not say whether a disc is a film or a TV release, but
- * the title does ("Community: The Complete First Season"). Such a result becomes a TV
- * work under the show's own name, with the seasons on the edition.
+ * Blu-ray.com barcode results have no TV flag. A season set is known by its year range
+ * (handled in the provider) or its title ("Community: The Complete First Season"). It
+ * becomes a TV work under the show's own name, with the seasons on the edition.
  */
 function asTvWhenSeason(c: Candidate): Candidate {
-  if (c.work.type !== 'movie') return c;
   const parsed = parseProductTitle(c.work.title);
-  if (parsed.type !== 'tv') return c;
+  // The provider already files a release as TV when its year is a range; the title then
+  // still needs the show's name split from the season.
+  if (c.work.type !== 'tv' && (c.work.type !== 'movie' || parsed.type !== 'tv')) return c;
+  if (c.work.type === 'tv' && parsed.title === c.work.title) return c;
   const details = { ...(c.edition?.details ?? {}) };
   delete details.digibook;
   if (parsed.seasons.length) details.seasons = parsed.seasons;
