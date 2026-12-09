@@ -165,7 +165,11 @@ async function isbnChain(run: Run, isbn: string, type: MediaType | undefined) {
   // later source is only asked when that answer has no cover, and then lends
   // its cover (and its comic / manga type, when no type was chosen).
   const hits: { p: MetadataProvider; c: Candidate }[] = [];
-  for (const p of [openlibrary, googlebooks]) {
+  // Google Books knows newer releases, covers and separate volumes better, but
+  // without a key its shared quota often refuses requests: it goes first only
+  // when a key is set.
+  const order = run.deps.ctx.settings.googleBooksApiKey ? [googlebooks, openlibrary] : [openlibrary, googlebooks];
+  for (const p of order) {
     if (!run.enabled(p)) continue;
     if (hits[0] && coverOf(hits[0].c)) break;
     const found = await run.try(p.id, () => p.lookupBarcode!(run.deps.ctx, isbn, { type }), []);
