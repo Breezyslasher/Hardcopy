@@ -7,6 +7,8 @@ import { MediaType, validateEditionForType } from '../domain/media.js';
 import { requireUser } from '../lib/auth.js';
 import { normalizeBarcode } from '../lib/barcode.js';
 import { badRequest, conflict, notFound } from '../lib/errors.js';
+import { resolveBarcode } from '../barcode/resolver.js';
+import { getAllSettings } from '../domain/settings.js';
 import {
   csv,
   DateString,
@@ -241,6 +243,43 @@ export const editionRoutes: FastifyPluginAsyncZod = async (app) => {
         }
         return row;
       });
+    },
+  );
+
+  app.post(
+    '/editions/:id/cover/find',
+    {
+      schema: {
+        tags: ['editions'],
+        summary: "Find a missing cover by the edition's barcode",
+        description:
+          'Looks the edition barcode up in the remote metadata sources (skipping the local barcode cache) and ' +
+          "stores the first cover found on the edition, and on the work when it has none. Returns the edition and whether a cover was found.",
+        params: IdParam,
+        response: { 200: z.object({ found: z.boolean(), edition: Edition }), 400: ErrorResponse, 404: ErrorResponse },
+      },
+    },
+    async (request) => {
+      const { id } = request.params;
+      const existing = db.select().from(editions).where(eq(editions.id, id)).get();
+      if (!existing) throw notFound('Edition');
+      const work = db.select().from(works).where(eq(works.id, existing.workId)).get()!;
+      if (!existing.barcode) throw badRequest('This edition has no barcode to look up');
+      const res = await resolveBarcode(
+        { db, ctx: { settings: getAllSettings(db), http: app.http }, log: (msg) => request.log.warn(msg) },
+        existing.barcode,
+        { type: work.type as MediaType, remoteOnly: true },
+      );
+      const cover = res.matches
+        .map((m) => m.candidate.edition?.coverUrl ?? m.candidate.work.coverUrl)
+        .find((u): u is string => !!u);
+      if (!cover) return { found: false, edition: existing };
+      const now = new Date().toISOString();
+      const row = db.transaction((tx) => {
+        if (!work.coverUrl) tx.update(works).set({ coverUrl: cover, updatedAt: now }).where(eq(works.id, work.id)).run();
+        return tx.update(editions).set({ coverUrl: cover, updatedAt: now }).where(eq(editions.id, id)).returning().get()!;
+      });
+      return { found: true, edition: row };
     },
   );
 

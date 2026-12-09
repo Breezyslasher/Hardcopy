@@ -75,6 +75,7 @@ function EditEdition({ copy, onDone }: { copy: Copy; onDone: () => void }) {
     releaseDate: e.releaseDate ?? '',
     catalogNumber: e.catalogNumber ?? '',
     barcode: e.barcode ?? '',
+    coverUrl: e.coverUrl ?? '',
   });
   const printTypes = ['book', 'comic', 'manga'] as const;
   const canRetype = (printTypes as readonly string[]).includes(w.type);
@@ -102,6 +103,7 @@ function EditEdition({ copy, onDone }: { copy: Copy; onDone: () => void }) {
             releaseDate: s.releaseDate.trim() || null,
             catalogNumber: s.catalogNumber.trim() || null,
             barcode: s.barcode.trim() || null,
+            coverUrl: s.coverUrl.trim() || null,
           },
         }),
       );
@@ -160,6 +162,11 @@ function EditEdition({ copy, onDone }: { copy: Copy; onDone: () => void }) {
         {f('releaseDate', 'Release date')}
         {f('catalogNumber', 'Catalog number')}
         {f('barcode', 'Barcode')}
+        <div className="sm:col-span-2">
+          <Field label="Cover image URL" hint="Paste a link to any cover image, or leave empty to use the title's cover">
+            <Input type="url" value={s.coverUrl} placeholder="https://…" onChange={(ev) => set({ ...s, coverUrl: ev.target.value })} />
+          </Field>
+        </div>
       </div>
       <ErrorText>{save.error ? errorMessage(save.error) : null}</ErrorText>
       <div className="flex gap-2">
@@ -190,6 +197,16 @@ export function CopyPage() {
       toast('Copy deleted');
       nav('/library');
     },
+  });
+
+  const findCover = useMutation({
+    mutationFn: (editionId: number) =>
+      unwrap(api.POST('/api/v1/editions/{id}/cover/find', { params: { path: { id: editionId } } })),
+    onSuccess: (r) => {
+      void qc.invalidateQueries({ queryKey: ['copies'] });
+      toast(r.found ? 'Cover added' : 'No source has a cover for this barcode. You can paste a cover URL under Edit.');
+    },
+    onError: (err) => toast(errorMessage(err)),
   });
 
   if (q.isPending) return <Spinner />;
@@ -226,7 +243,14 @@ export function CopyPage() {
   return (
     <div className="space-y-6">
       <div className="flex gap-4">
-        <Cover src={e.coverUrl ?? w.coverUrl} fallback={w.coverUrl} alt={w.title} className="w-32 shrink-0 sm:w-44" />
+        <div className="w-32 shrink-0 space-y-2 sm:w-44">
+          <Cover src={e.coverUrl ?? w.coverUrl} fallback={w.coverUrl} alt={w.title} className="w-full" />
+          {!e.coverUrl && !w.coverUrl && e.barcode && (
+            <Button variant="ghost" className="w-full" disabled={findCover.isPending} onClick={() => findCover.mutate(e.id)}>
+              {findCover.isPending ? 'Searching…' : 'Find cover'}
+            </Button>
+          )}
+        </div>
         <div className="min-w-0 space-y-2">
           <div className="flex flex-wrap gap-1">
             <Badge>{typeLabel(w.type)}</Badge>

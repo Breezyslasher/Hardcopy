@@ -119,3 +119,34 @@ describe('changing a printed work between book, comic and manga', () => {
     expect((await ok('PATCH', `/works/${bare.id}`, { type: 'movie' })).type).toBe('movie');
   });
 });
+
+describe('finding a missing cover', () => {
+  async function saved(routes: Route[]) {
+    const fake = fakeFetch(routes);
+    calls = fake.calls;
+    c = await makeClient({ fetch: fake.fetch });
+    const w = (await c.req('POST', '/works', { type: 'comic', title: 'Test Comic' })).json();
+    const e = (await c.req('POST', '/editions', { workId: w.id, format: 'trade_paperback', barcode: ISBN })).json();
+    return { w, e };
+  }
+
+  it('looks the barcode up remotely and stores the cover on the edition and work', async () => {
+    const { w, e } = await saved([
+      { match: ['openlibrary.org/api/books'], body: olBody({ title: 'Test Comic' }) },
+      { match: ['googleapis.com/books'], body: gbBody({ title: 'Test Comic', imageLinks: { thumbnail: 'http://books.google.com/fake-cover.jpg' } }) },
+    ]);
+    const res = await c.req('POST', `/editions/${e.id}/cover/find`);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json()).toMatchObject({ found: true, edition: { coverUrl: 'https://books.google.com/fake-cover.jpg' } });
+    expect((await c.req('GET', `/works/${w.id}`)).json().coverUrl).toBe('https://books.google.com/fake-cover.jpg');
+    expect(calls.some((x) => x.url.includes('googleapis.com/books'))).toBe(true);
+  });
+
+  it('reports when no source has a cover, and needs a barcode', async () => {
+    const { w, e } = await saved([{ match: ['openlibrary.org/api/books'], body: olBody({ title: 'Test Comic' }) }]);
+    expect((await c.req('POST', `/editions/${e.id}/cover/find`)).json()).toMatchObject({ found: false, edition: { coverUrl: null } });
+    const bare = (await c.req('POST', '/editions', { workId: w.id, format: 'trade_paperback' })).json();
+    expect((await c.req('POST', `/editions/${bare.id}/cover/find`)).statusCode).toBe(400);
+    expect((await c.req('POST', '/editions/9999/cover/find')).statusCode).toBe(404);
+  });
+});

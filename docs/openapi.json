@@ -179,6 +179,388 @@
           "updatedAt"
         ]
       },
+      "CandidateInput": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "description": "Provider id, e.g. \"tmdb\""
+          },
+          "sourceId": {
+            "type": "string",
+            "description": "Id to pass to GET /lookup/{source}/{sourceId}"
+          },
+          "url": {
+            "description": "Link to the item on the source site",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "work": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "movie",
+                  "tv",
+                  "music",
+                  "book",
+                  "manga",
+                  "comic",
+                  "game",
+                  "other"
+                ]
+              },
+              "title": {
+                "type": "string"
+              },
+              "year": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "creators": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "coverUrl": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "externalIds": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "metadata": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "type",
+              "title"
+            ]
+          },
+          "edition": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "format": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "barcode": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "catalogNumber": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "region": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "publisher": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "releaseDate": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "editionName": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "discCount": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "coverUrl": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "externalIds": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "details": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Present when the source knows the specific release"
+          }
+        },
+        "required": [
+          "source",
+          "sourceId",
+          "work",
+          "edition"
+        ]
+      },
+      "BarcodeMatchInput": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "description": "\"local\" for the barcode cache, otherwise the provider id"
+          },
+          "confidence": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "editionId": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set when the match is an edition already in the catalog"
+          },
+          "candidate": {
+            "$ref": "#/components/schemas/CandidateInput"
+          }
+        },
+        "required": [
+          "source",
+          "confidence",
+          "editionId",
+          "candidate"
+        ]
+      },
+      "BarcodeResolutionInput": {
+        "type": "object",
+        "properties": {
+          "barcode": {
+            "type": "string",
+            "description": "Normalized barcode"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "isbn13",
+              "isbn10",
+              "ean13",
+              "upca",
+              "ean8",
+              "unknown"
+            ]
+          },
+          "validChecksum": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "confident",
+              "ambiguous",
+              "none"
+            ],
+            "description": "confident: one match at high confidence; ambiguous: pick from matches; none: manual entry"
+          },
+          "matches": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BarcodeMatchInput"
+            }
+          },
+          "parsedTitle": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "productName": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "year": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "format": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "markers": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "seasons": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "platform": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "type": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "movie",
+                          "tv",
+                          "music",
+                          "book",
+                          "manga",
+                          "comic",
+                          "game",
+                          "other"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "productName",
+                  "title",
+                  "year",
+                  "format",
+                  "markers",
+                  "seasons",
+                  "platform",
+                  "type"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Present when a generic UPC lookup was used"
+          },
+          "sourcesTried": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "source": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "source",
+                "message"
+              ]
+            }
+          }
+        },
+        "required": [
+          "barcode",
+          "kind",
+          "validChecksum",
+          "status",
+          "matches",
+          "parsedTitle",
+          "sourcesTried",
+          "errors"
+        ]
+      },
       "EditionInput": {
         "type": "object",
         "properties": {
@@ -686,388 +1068,6 @@
           "secrets",
           "envOverrides",
           "descriptions"
-        ]
-      },
-      "CandidateInput": {
-        "type": "object",
-        "properties": {
-          "source": {
-            "type": "string",
-            "description": "Provider id, e.g. \"tmdb\""
-          },
-          "sourceId": {
-            "type": "string",
-            "description": "Id to pass to GET /lookup/{source}/{sourceId}"
-          },
-          "url": {
-            "description": "Link to the item on the source site",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "work": {
-            "type": "object",
-            "properties": {
-              "type": {
-                "type": "string",
-                "enum": [
-                  "movie",
-                  "tv",
-                  "music",
-                  "book",
-                  "manga",
-                  "comic",
-                  "game",
-                  "other"
-                ]
-              },
-              "title": {
-                "type": "string"
-              },
-              "year": {
-                "anyOf": [
-                  {
-                    "type": "integer",
-                    "minimum": -9007199254740991,
-                    "maximum": 9007199254740991
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "creators": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              },
-              "coverUrl": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "externalIds": {
-                "type": "object",
-                "propertyNames": {
-                  "type": "string"
-                },
-                "additionalProperties": {
-                  "type": "string"
-                }
-              },
-              "metadata": {
-                "anyOf": [
-                  {
-                    "type": "object",
-                    "propertyNames": {
-                      "type": "string"
-                    },
-                    "additionalProperties": {}
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              }
-            },
-            "required": [
-              "type",
-              "title"
-            ]
-          },
-          "edition": {
-            "anyOf": [
-              {
-                "type": "object",
-                "properties": {
-                  "format": {
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
-                  "barcode": {
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
-                  "catalogNumber": {
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
-                  "region": {
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
-                  "publisher": {
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
-                  "releaseDate": {
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
-                  "editionName": {
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
-                  "discCount": {
-                    "anyOf": [
-                      {
-                        "type": "integer",
-                        "minimum": -9007199254740991,
-                        "maximum": 9007199254740991
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "coverUrl": {
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
-                  "externalIds": {
-                    "type": "object",
-                    "propertyNames": {
-                      "type": "string"
-                    },
-                    "additionalProperties": {
-                      "type": "string"
-                    }
-                  },
-                  "details": {
-                    "type": "object",
-                    "propertyNames": {
-                      "type": "string"
-                    },
-                    "additionalProperties": {}
-                  }
-                }
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Present when the source knows the specific release"
-          }
-        },
-        "required": [
-          "source",
-          "sourceId",
-          "work",
-          "edition"
-        ]
-      },
-      "BarcodeMatchInput": {
-        "type": "object",
-        "properties": {
-          "source": {
-            "type": "string",
-            "description": "\"local\" for the barcode cache, otherwise the provider id"
-          },
-          "confidence": {
-            "type": "number",
-            "minimum": 0,
-            "maximum": 1
-          },
-          "editionId": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "minimum": -9007199254740991,
-                "maximum": 9007199254740991
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Set when the match is an edition already in the catalog"
-          },
-          "candidate": {
-            "$ref": "#/components/schemas/CandidateInput"
-          }
-        },
-        "required": [
-          "source",
-          "confidence",
-          "editionId",
-          "candidate"
-        ]
-      },
-      "BarcodeResolutionInput": {
-        "type": "object",
-        "properties": {
-          "barcode": {
-            "type": "string",
-            "description": "Normalized barcode"
-          },
-          "kind": {
-            "type": "string",
-            "enum": [
-              "isbn13",
-              "isbn10",
-              "ean13",
-              "upca",
-              "ean8",
-              "unknown"
-            ]
-          },
-          "validChecksum": {
-            "type": "boolean"
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "confident",
-              "ambiguous",
-              "none"
-            ],
-            "description": "confident: one match at high confidence; ambiguous: pick from matches; none: manual entry"
-          },
-          "matches": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/BarcodeMatchInput"
-            }
-          },
-          "parsedTitle": {
-            "anyOf": [
-              {
-                "type": "object",
-                "properties": {
-                  "productName": {
-                    "type": "string"
-                  },
-                  "title": {
-                    "type": "string"
-                  },
-                  "year": {
-                    "anyOf": [
-                      {
-                        "type": "integer",
-                        "minimum": -9007199254740991,
-                        "maximum": 9007199254740991
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "format": {
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
-                  "markers": {
-                    "type": "array",
-                    "items": {
-                      "type": "string"
-                    }
-                  },
-                  "seasons": {
-                    "type": "array",
-                    "items": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
-                    }
-                  },
-                  "platform": {
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
-                  "type": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "enum": [
-                          "movie",
-                          "tv",
-                          "music",
-                          "book",
-                          "manga",
-                          "comic",
-                          "game",
-                          "other"
-                        ]
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  }
-                },
-                "required": [
-                  "productName",
-                  "title",
-                  "year",
-                  "format",
-                  "markers",
-                  "seasons",
-                  "platform",
-                  "type"
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Present when a generic UPC lookup was used"
-          },
-          "sourcesTried": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "errors": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "source": {
-                  "type": "string"
-                },
-                "message": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "source",
-                "message"
-              ]
-            }
-          }
-        },
-        "required": [
-          "barcode",
-          "kind",
-          "validChecksum",
-          "status",
-          "matches",
-          "parsedTitle",
-          "sourcesTried",
-          "errors"
         ]
       },
       "MetadataProviderInput": {
@@ -1602,6 +1602,395 @@
         ],
         "additionalProperties": false
       },
+      "Candidate": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "description": "Provider id, e.g. \"tmdb\""
+          },
+          "sourceId": {
+            "type": "string",
+            "description": "Id to pass to GET /lookup/{source}/{sourceId}"
+          },
+          "url": {
+            "description": "Link to the item on the source site",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "work": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "movie",
+                  "tv",
+                  "music",
+                  "book",
+                  "manga",
+                  "comic",
+                  "game",
+                  "other"
+                ]
+              },
+              "title": {
+                "type": "string"
+              },
+              "year": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "creators": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "coverUrl": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "externalIds": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "metadata": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "type",
+              "title"
+            ],
+            "additionalProperties": false
+          },
+          "edition": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "format": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "barcode": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "catalogNumber": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "region": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "publisher": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "releaseDate": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "editionName": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "discCount": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "coverUrl": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "externalIds": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "details": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Present when the source knows the specific release"
+          }
+        },
+        "required": [
+          "source",
+          "sourceId",
+          "work",
+          "edition"
+        ],
+        "additionalProperties": false
+      },
+      "BarcodeMatch": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "description": "\"local\" for the barcode cache, otherwise the provider id"
+          },
+          "confidence": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "editionId": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set when the match is an edition already in the catalog"
+          },
+          "candidate": {
+            "$ref": "#/components/schemas/Candidate"
+          }
+        },
+        "required": [
+          "source",
+          "confidence",
+          "editionId",
+          "candidate"
+        ],
+        "additionalProperties": false
+      },
+      "BarcodeResolution": {
+        "type": "object",
+        "properties": {
+          "barcode": {
+            "type": "string",
+            "description": "Normalized barcode"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "isbn13",
+              "isbn10",
+              "ean13",
+              "upca",
+              "ean8",
+              "unknown"
+            ]
+          },
+          "validChecksum": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "confident",
+              "ambiguous",
+              "none"
+            ],
+            "description": "confident: one match at high confidence; ambiguous: pick from matches; none: manual entry"
+          },
+          "matches": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BarcodeMatch"
+            }
+          },
+          "parsedTitle": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "productName": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "year": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "format": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "markers": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "seasons": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "platform": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "type": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "movie",
+                          "tv",
+                          "music",
+                          "book",
+                          "manga",
+                          "comic",
+                          "game",
+                          "other"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "productName",
+                  "title",
+                  "year",
+                  "format",
+                  "markers",
+                  "seasons",
+                  "platform",
+                  "type"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Present when a generic UPC lookup was used"
+          },
+          "sourcesTried": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "source": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "source",
+                "message"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "barcode",
+          "kind",
+          "validChecksum",
+          "status",
+          "matches",
+          "parsedTitle",
+          "sourcesTried",
+          "errors"
+        ],
+        "additionalProperties": false
+      },
       "Edition": {
         "type": "object",
         "properties": {
@@ -2113,395 +2502,6 @@
           "secrets",
           "envOverrides",
           "descriptions"
-        ],
-        "additionalProperties": false
-      },
-      "Candidate": {
-        "type": "object",
-        "properties": {
-          "source": {
-            "type": "string",
-            "description": "Provider id, e.g. \"tmdb\""
-          },
-          "sourceId": {
-            "type": "string",
-            "description": "Id to pass to GET /lookup/{source}/{sourceId}"
-          },
-          "url": {
-            "description": "Link to the item on the source site",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "work": {
-            "type": "object",
-            "properties": {
-              "type": {
-                "type": "string",
-                "enum": [
-                  "movie",
-                  "tv",
-                  "music",
-                  "book",
-                  "manga",
-                  "comic",
-                  "game",
-                  "other"
-                ]
-              },
-              "title": {
-                "type": "string"
-              },
-              "year": {
-                "anyOf": [
-                  {
-                    "type": "integer",
-                    "minimum": -9007199254740991,
-                    "maximum": 9007199254740991
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "creators": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              },
-              "coverUrl": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "externalIds": {
-                "type": "object",
-                "propertyNames": {
-                  "type": "string"
-                },
-                "additionalProperties": {
-                  "type": "string"
-                }
-              },
-              "metadata": {
-                "anyOf": [
-                  {
-                    "type": "object",
-                    "propertyNames": {
-                      "type": "string"
-                    },
-                    "additionalProperties": {}
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              }
-            },
-            "required": [
-              "type",
-              "title"
-            ],
-            "additionalProperties": false
-          },
-          "edition": {
-            "anyOf": [
-              {
-                "type": "object",
-                "properties": {
-                  "format": {
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
-                  "barcode": {
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
-                  "catalogNumber": {
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
-                  "region": {
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
-                  "publisher": {
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
-                  "releaseDate": {
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
-                  "editionName": {
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
-                  "discCount": {
-                    "anyOf": [
-                      {
-                        "type": "integer",
-                        "minimum": -9007199254740991,
-                        "maximum": 9007199254740991
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "coverUrl": {
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
-                  "externalIds": {
-                    "type": "object",
-                    "propertyNames": {
-                      "type": "string"
-                    },
-                    "additionalProperties": {
-                      "type": "string"
-                    }
-                  },
-                  "details": {
-                    "type": "object",
-                    "propertyNames": {
-                      "type": "string"
-                    },
-                    "additionalProperties": {}
-                  }
-                },
-                "additionalProperties": false
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Present when the source knows the specific release"
-          }
-        },
-        "required": [
-          "source",
-          "sourceId",
-          "work",
-          "edition"
-        ],
-        "additionalProperties": false
-      },
-      "BarcodeMatch": {
-        "type": "object",
-        "properties": {
-          "source": {
-            "type": "string",
-            "description": "\"local\" for the barcode cache, otherwise the provider id"
-          },
-          "confidence": {
-            "type": "number",
-            "minimum": 0,
-            "maximum": 1
-          },
-          "editionId": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "minimum": -9007199254740991,
-                "maximum": 9007199254740991
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Set when the match is an edition already in the catalog"
-          },
-          "candidate": {
-            "$ref": "#/components/schemas/Candidate"
-          }
-        },
-        "required": [
-          "source",
-          "confidence",
-          "editionId",
-          "candidate"
-        ],
-        "additionalProperties": false
-      },
-      "BarcodeResolution": {
-        "type": "object",
-        "properties": {
-          "barcode": {
-            "type": "string",
-            "description": "Normalized barcode"
-          },
-          "kind": {
-            "type": "string",
-            "enum": [
-              "isbn13",
-              "isbn10",
-              "ean13",
-              "upca",
-              "ean8",
-              "unknown"
-            ]
-          },
-          "validChecksum": {
-            "type": "boolean"
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "confident",
-              "ambiguous",
-              "none"
-            ],
-            "description": "confident: one match at high confidence; ambiguous: pick from matches; none: manual entry"
-          },
-          "matches": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/BarcodeMatch"
-            }
-          },
-          "parsedTitle": {
-            "anyOf": [
-              {
-                "type": "object",
-                "properties": {
-                  "productName": {
-                    "type": "string"
-                  },
-                  "title": {
-                    "type": "string"
-                  },
-                  "year": {
-                    "anyOf": [
-                      {
-                        "type": "integer",
-                        "minimum": -9007199254740991,
-                        "maximum": 9007199254740991
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "format": {
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
-                  "markers": {
-                    "type": "array",
-                    "items": {
-                      "type": "string"
-                    }
-                  },
-                  "seasons": {
-                    "type": "array",
-                    "items": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
-                    }
-                  },
-                  "platform": {
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
-                  "type": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "enum": [
-                          "movie",
-                          "tv",
-                          "music",
-                          "book",
-                          "manga",
-                          "comic",
-                          "game",
-                          "other"
-                        ]
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  }
-                },
-                "required": [
-                  "productName",
-                  "title",
-                  "year",
-                  "format",
-                  "markers",
-                  "seasons",
-                  "platform",
-                  "type"
-                ],
-                "additionalProperties": false
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Present when a generic UPC lookup was used"
-          },
-          "sourcesTried": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "errors": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "source": {
-                  "type": "string"
-                },
-                "message": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "source",
-                "message"
-              ],
-              "additionalProperties": false
-            }
-          }
-        },
-        "required": [
-          "barcode",
-          "kind",
-          "validChecksum",
-          "status",
-          "matches",
-          "parsedTitle",
-          "sourcesTried",
-          "errors"
         ],
         "additionalProperties": false
       },
@@ -4926,6 +4926,72 @@
             }
           },
           "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/editions/{id}/cover/find": {
+      "post": {
+        "summary": "Find a missing cover by the edition's barcode",
+        "tags": [
+          "editions"
+        ],
+        "description": "Looks the edition barcode up in the remote metadata sources (skipping the local barcode cache) and stores the first cover found on the edition, and on the work when it has none. Returns the edition and whether a cover was found.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "found": {
+                      "type": "boolean"
+                    },
+                    "edition": {
+                      "$ref": "#/components/schemas/Edition"
+                    }
+                  },
+                  "required": [
+                    "found",
+                    "edition"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
             "description": "Default Response",
             "content": {
               "application/json": {
