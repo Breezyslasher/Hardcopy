@@ -100,8 +100,11 @@ describe('changing a printed work between book, comic and manga', () => {
     const hc = await ok('POST', '/editions', { workId: w.id, format: 'hardcover' }, 201);
 
     expect((await ok('PATCH', `/works/${w.id}`, { type: 'comic' })).type).toBe('comic');
-    expect(await ok('GET', `/editions/${pb.id}`)).toMatchObject({ format: 'trade_paperback', details: { isbn13: ISBN, pageCount: 200 } });
-    expect((await ok('GET', `/editions/${pb.id}`)).details).not.toHaveProperty('isbn10');
+    // Book, comic and manga share their ISBN and language fields, so nothing is lost.
+    expect(await ok('GET', `/editions/${pb.id}`)).toMatchObject({
+      format: 'trade_paperback',
+      details: { isbn13: ISBN, isbn10: '0000000051', pageCount: 200, language: 'en' },
+    });
     expect((await ok('GET', `/editions/${hc.id}`)).format).toBe('hardcover');
 
     await ok('PATCH', `/works/${w.id}`, { type: 'manga' });
@@ -225,6 +228,20 @@ describe('ISBN source order with a Google Books key', () => {
     expect(r.matches[0].candidate.work.coverUrl).toBe('https://books.google.com/v1.jpg');
     expect(calls.find((x) => x.url.includes('googleapis'))!.url).toContain('key=fake-key');
     expect(calls.some((x) => x.url.includes('openlibrary'))).toBe(false);
+  });
+
+  it('files manga as manga when Google Books only says "Comics & Graphic Novels"', async () => {
+    // Google's answer lacks the publisher; Open Library's carries it and a manga tag.
+    const r = await scanWithKey([
+      {
+        match: ['googleapis.com/books'],
+        body: gbBody({ title: 'Test Saga 13', categories: ['Comics & Graphic Novels'], imageLinks: { thumbnail: 'https://books.google.com/s13.jpg' } }),
+      },
+      { match: ['openlibrary.org/api/books'], body: olBody({ title: 'Test Saga 13', publishers: ['Kodansha USA Publishing'], subjects: ['form:manga'] }) },
+    ]);
+    expect(r.matches[0].source).toBe('googlebooks');
+    expect(r.matches[0].candidate.work).toMatchObject({ type: 'manga', coverUrl: 'https://books.google.com/s13.jpg' });
+    expect(r.matches[0].candidate.edition.format).toBe('tankobon');
   });
 
   it('falls back to Open Library when Google Books has nothing', async () => {

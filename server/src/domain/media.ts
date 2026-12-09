@@ -80,6 +80,8 @@ export const EditionDetails = {
       rpm: z.union([z.literal(33), z.literal(45), z.literal(78)]).optional(),
     })
     .strict(),
+  // Book, manga and comic share their ISBN / series / language fields, so changing the
+  // type of a scanned book (e.g. to manga) keeps its details valid.
   book: z
     .object({
       isbn13: z.string().optional(),
@@ -87,6 +89,8 @@ export const EditionDetails = {
       pageCount: optInt,
       printing: z.string().optional(),
       language: z.string().optional(),
+      series: z.string().optional(),
+      volumeNumber: z.number().nonnegative().optional(),
     })
     .strict(),
   manga: z
@@ -94,7 +98,9 @@ export const EditionDetails = {
       series: z.string().optional(),
       volumeNumber: z.number().nonnegative().optional(),
       isbn13: z.string().optional(),
+      isbn10: z.string().optional(),
       pageCount: optInt,
+      printing: z.string().optional(),
       language: z.string().optional(),
     })
     .strict(),
@@ -103,9 +109,13 @@ export const EditionDetails = {
       series: z.string().optional(),
       issueNumber: z.string().optional(),
       volume: z.string().optional(),
+      volumeNumber: z.number().nonnegative().optional(),
       coverVariant: z.string().optional(),
       isbn13: z.string().optional(),
+      isbn10: z.string().optional(),
       pageCount: optInt,
+      printing: z.string().optional(),
+      language: z.string().optional(),
     })
     .strict(),
   game: z
