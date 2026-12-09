@@ -10,6 +10,11 @@ export interface SavedResult {
   copyId: number | null;
   editionId: number;
   title: string;
+  /** For showing the saved item's cover. */
+  type: string;
+  format: string | null;
+  editionCover: string | null;
+  workCover: string | null;
 }
 
 interface Props {
@@ -150,7 +155,15 @@ export function ItemForm({ candidate, editionId, barcode, source, confidence, ex
     onSuccess: (r) => {
       void qc.invalidateQueries({ queryKey: ['copies'] });
       void qc.invalidateQueries({ queryKey: ['collections'] });
-      onSaved({ copyId: r.copy?.id ?? null, editionId: r.edition.id, title: r.work.title });
+      onSaved({
+        copyId: r.copy?.id ?? null,
+        editionId: r.edition.id,
+        title: r.work.title,
+        type: r.work.type,
+        format: r.edition.format ?? null,
+        editionCover: r.edition.coverUrl ?? null,
+        workCover: r.work.coverUrl ?? null,
+      });
     },
   });
 
