@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { barcodeMatches } from '../src/db/schema.js';
+import { barcodeMatches, editions, wishlistItems, works } from '../src/db/schema.js';
 import { type Client, makeClient } from './helpers.js';
 
 let c: Client;
@@ -118,6 +118,25 @@ describe('editions', () => {
     expect((await c.req('DELETE', `/editions/${e.id}`)).statusCode).toBe(409);
     expect((await c.req('PATCH', `/works/${w.id}`, { type: 'movie' })).statusCode).toBe(409);
   });
+
+  it('changes a work to another type, converting its editions', async () => {
+    // A concert DVD filed as a movie: DVD is a music format too, so it carries over.
+    const w = await createWork({ type: 'movie', title: 'Test Concert' });
+    const dvd = await createEdition({ workId: w.id, format: 'dvd', details: { steelbook: true } });
+    const r = await c.req('PATCH', `/works/${w.id}`, { type: 'music' });
+    expect(r.statusCode, r.body).toBe(200);
+    const ed = (await c.req('GET', `/editions/${dvd.id}`)).json();
+    expect(ed).toMatchObject({ format: 'dvd' });
+    expect(ed.details.steelbook).toBeUndefined();
+
+    // A 4K disc has no music format: refused unless a format is given for it.
+    const m = await createWork({ type: 'movie', title: 'Test Concert Two' });
+    const uhd = await createEdition({ workId: m.id, format: '4k_uhd' });
+    expect((await c.req('PATCH', `/works/${m.id}`, { type: 'music' })).statusCode).toBe(409);
+    const ok = await c.req('PATCH', `/works/${m.id}`, { type: 'music', editionFormat: 'bluray' });
+    expect(ok.statusCode, ok.body).toBe(200);
+    expect((await c.req('GET', `/editions/${uhd.id}`)).json().format).toBe('bluray');
+  });
 });
 
 describe('copies and collections', () => {
@@ -201,5 +220,38 @@ describe('api docs', () => {
       expect(spec.paths).toHaveProperty([p]);
     }
     expect(spec.components.schemas).toHaveProperty('Copy');
+  });
+});
+
+describe('deleting the last copy', () => {
+  it('removes the edition, its barcode match and the empty work, so a rescan starts afresh', async () => {
+    const w = await createWork({ type: 'movie', title: 'Test Movie' });
+    const e = await createEdition({ workId: w.id, format: 'dvd', barcode: '000000000031' });
+    const one = (await c.req('POST', '/copies', { editionId: e.id })).json();
+    const two = (await c.req('POST', '/copies', { editionId: e.id })).json();
+    const db = c.app.db;
+
+    expect((await c.req('DELETE', `/copies/${one.id}`)).statusCode).toBe(204);
+    expect(db.select().from(editions).all()).toHaveLength(1); // another copy remains
+
+    expect((await c.req('DELETE', `/copies/${two.id}`)).statusCode).toBe(204);
+    expect(db.select().from(editions).all()).toHaveLength(0);
+    expect(db.select().from(barcodeMatches).all()).toHaveLength(0);
+    expect(db.select().from(works).all()).toHaveLength(0);
+    const scan = (await c.req('GET', '/barcode/000000000031?type=movie')).json();
+    expect(scan.matches.some((m: { source: string }) => m.source === 'local')).toBe(false);
+  });
+
+  it('keeps the edition when asked, or when it is on the wishlist', async () => {
+    const w = await createWork({ type: 'movie', title: 'Test Movie' });
+    const e = await createEdition({ workId: w.id, format: 'dvd', barcode: '000000000031' });
+    const a = (await c.req('POST', '/copies', { editionId: e.id })).json();
+    expect((await c.req('DELETE', `/copies/${a.id}?keepEdition=true`)).statusCode).toBe(204);
+    expect(c.app.db.select().from(barcodeMatches).all()).toHaveLength(1);
+
+    c.app.db.insert(wishlistItems).values({ editionId: e.id }).run();
+    const b = (await c.req('POST', '/copies', { editionId: e.id })).json();
+    expect((await c.req('DELETE', `/copies/${b.id}`)).statusCode).toBe(204);
+    expect(c.app.db.select().from(editions).all()).toHaveLength(1);
   });
 });

@@ -940,7 +940,7 @@ export interface paths {
         head?: never;
         /**
          * Update a work
-         * @description Changing the type is refused while editions exist, except between book, comic and manga: then every edition is converted (e.g. paperback to trade paperback; details fields the new type lacks are dropped).
+         * @description Changing the type converts every edition of the work. Between book, comic and manga formats are mapped (e.g. paperback to trade paperback). Otherwise an edition keeps its format when the new type allows it (a DVD filed as a movie that is a concert film becomes a music DVD), else takes `editionFormat`; the change is refused (409) when an edition would have no allowed format. Details fields the new type lacks are dropped.
          */
         patch: {
             parameters: {
@@ -967,6 +967,8 @@ export interface paths {
                         metadata?: {
                             [key: string]: unknown;
                         } | null;
+                        /** @description With a type change: the format for editions whose format the new type does not allow */
+                        editionFormat?: string;
                     };
                 };
             };
@@ -1541,10 +1543,15 @@ export interface paths {
         };
         put?: never;
         post?: never;
-        /** Delete a copy (and its price history) */
+        /**
+         * Delete a copy (and its price history)
+         * @description When this was the last copy of its edition, the edition is removed too, with its barcode matches, so a later scan of that barcode is looked up afresh; then the work, if it has no editions left. Editions and works on the wishlist are kept. `keepEdition=true` keeps the edition and its barcode matches.
+         */
         delete: {
             parameters: {
-                query?: never;
+                query?: {
+                    keepEdition?: "true" | "false";
+                };
                 header?: never;
                 path: {
                     id: number;

@@ -2,7 +2,7 @@ import { and, asc, count, desc, eq, exists, inArray, or, sql, type SQL } from 'd
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import type { Db } from '../db/index.js';
-import { collectionCopies, collections, copies, editions, works } from '../db/schema.js';
+import { collectionCopies, collections, copies, editions, wishlistItems, works } from '../db/schema.js';
 import { Completeness, Condition, MediaType } from '../domain/media.js';
 import { requireUser } from '../lib/auth.js';
 import { notFound } from '../lib/errors.js';
@@ -321,13 +321,33 @@ export const copyRoutes: FastifyPluginAsyncZod = async (app) => {
       schema: {
         tags: ['copies'],
         summary: 'Delete a copy (and its price history)',
+        description:
+          'When this was the last copy of its edition, the edition is removed too, with its barcode matches, so a ' +
+          'later scan of that barcode is looked up afresh; then the work, if it has no editions left. Editions and ' +
+          'works on the wishlist are kept. `keepEdition=true` keeps the edition and its barcode matches.',
         params: IdParam,
+        querystring: z.object({ keepEdition: z.enum(['true', 'false']).default('false').transform((v) => v === 'true') }),
         response: { 204: z.null(), 404: ErrorResponse },
       },
     },
     async (request, reply) => {
-      const res = db.delete(copies).where(eq(copies.id, request.params.id)).run();
-      if (res.changes === 0) throw notFound('Copy');
+      const copy = db.select().from(copies).where(eq(copies.id, request.params.id)).get();
+      if (!copy) throw notFound('Copy');
+      db.transaction((tx) => {
+        tx.delete(copies).where(eq(copies.id, copy.id)).run();
+        if (request.query.keepEdition) return;
+        const editionId = copy.editionId;
+        const others = tx.select({ n: count() }).from(copies).where(eq(copies.editionId, editionId)).get()?.n ?? 0;
+        const wished = tx.select({ n: count() }).from(wishlistItems).where(eq(wishlistItems.editionId, editionId)).get()?.n ?? 0;
+        if (others > 0 || wished > 0) return;
+        const edition = tx.select().from(editions).where(eq(editions.id, editionId)).get();
+        if (!edition) return;
+        // Barcode matches and edition price points go with the edition (cascade).
+        tx.delete(editions).where(eq(editions.id, editionId)).run();
+        const editionsLeft = tx.select({ n: count() }).from(editions).where(eq(editions.workId, edition.workId)).get()?.n ?? 0;
+        const workWished = tx.select({ n: count() }).from(wishlistItems).where(eq(wishlistItems.workId, edition.workId)).get()?.n ?? 0;
+        if (editionsLeft === 0 && workWished === 0) tx.delete(works).where(eq(works.id, edition.workId)).run();
+      });
       return reply.code(204).send(null);
     },
   );
