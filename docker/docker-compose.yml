@@ -36,6 +36,11 @@ services:
     #   UPCITEMDB_KEY: ""
     #   Unofficial (may break, against the site's terms, your own account):
     #   BLURAY_COM_ENABLED: "false"
-    #   BLURAY_COM_USERNAME: ""
-    #   BLURAY_COM_PASSWORD: ""
+    #   Prefer entering the signing key in the Settings page, not here: a value
+    #   set in this file is read-only in the UI, and this file is public in the
+    #   repo. Do not commit the key. Read it from your own copy of the app.
+    #   BLURAY_COM_SECRET: ""                # app request-signing key (required for lookups)
+    #   BLURAY_COM_APP_VERSION: "2026.2.0"   # app version the key belongs to
+    #   BLURAY_COM_USERNAME: ""              # optional, only if login is added later
+    #   BLURAY_COM_PASSWORD: ""              # optional
     #   BLURAY_COM_MIN_INTERVAL_SECONDS: "2" # minimum 2
