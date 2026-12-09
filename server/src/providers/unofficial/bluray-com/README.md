@@ -33,6 +33,11 @@ results nor product detail carry a TV flag (checked live with a TV season on DVD
 season or "complete series" title, is filed as TV. Product detail adds only a synopsis,
 release date, page URL and Amazon prices, so a scan makes just the barcode call. DVD
 covers are under `movies/dvdcovers/` rather than `movies/covers/`; both have `_front.jpg`.
+Product detail's `url` is a redirect (`/link/mobile.php?t=…&url=<page>`); the page inside is kept.
+
+A Blu-ray.com page link pasted into Add by search (`/movies/<slug>/<pid>/` for Blu-ray and
+4K, `/dvd/<slug>/<pid>/` for DVD) opens that disc with one product detail request,
+`productid=<pid>` and `categoryid` 7 or 21.
 
 ## Capturing the app's traffic (done by the maintainer, locally)
 

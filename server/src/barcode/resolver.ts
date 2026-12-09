@@ -328,7 +328,7 @@ async function blurayChain(run: Run, code: string) {
  * (handled in the provider) or its title ("Community: The Complete First Season"). It
  * becomes a TV work under the show's own name, with the seasons on the edition.
  */
-function asTvWhenSeason(c: Candidate): Candidate {
+export function asTvWhenSeason(c: Candidate): Candidate {
   const parsed = parseProductTitle(c.work.title);
   // The provider already files a release as TV when its year is a range; the title then
   // still needs the show's name split from the season.

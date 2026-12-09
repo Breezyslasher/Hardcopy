@@ -87,8 +87,8 @@ export function AddPage() {
       )}
       {!!available.length && (
         <p className="text-xs text-neutral-500">
-          Searching {available.map((p) => p.name).join(', ')}. You can also paste a MusicBrainz, Discogs, TMDB, Open Library or Google Books link to open
-          that exact item.
+          Searching {available.map((p) => p.name).join(', ')}. You can also paste a MusicBrainz, Discogs, TMDB, Open Library, Google Books or Blu-ray.com
+          link to open that exact item.
         </p>
       )}
 
