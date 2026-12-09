@@ -2,7 +2,7 @@ import { desc, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Db } from '../db/index.js';
 import { barcodeMatches, editions, works } from '../db/schema.js';
-import { MediaType } from '../domain/media.js';
+import { FORMATS, MediaType } from '../domain/media.js';
 import { discogs, homeRegion, isHomeCountry } from '../providers/discogs.js';
 import { googlebooks } from '../providers/googlebooks.js';
 import { igdb } from '../providers/igdb.js';
@@ -271,8 +271,11 @@ function editionFromParsed(parsed: ParsedTitle, type: MediaType, run: Run) {
       details: parsed.platform ? { platform: parsed.platform } : {},
     };
   }
+  // A format from the product name that does not fit the chosen type (a CD scanned as TV) is
+  // left for the user to pick rather than saved and rejected.
+  const allowed = FORMATS[type] as readonly string[] | null;
   return {
-    format: parsed.format,
+    format: parsed.format && (!allowed || allowed.includes(parsed.format)) ? parsed.format : undefined,
     barcode: run.info.normalized,
     editionName,
     details: markerFlags,

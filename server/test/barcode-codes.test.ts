@@ -47,6 +47,7 @@ describe('parseProductTitle', () => {
       { title: 'Blade Runner 2049', year: null, format: '4k_uhd', markers: ['Steelbook', 'Retailer Exclusive'] },
     ],
     ['Rumours Vinyl LP', { title: 'Rumours', format: 'vinyl_lp', type: 'music' }],
+    ['Test Show TV Series Soundtrack (Complete Collection) CD', { format: 'cd', type: 'music' }],
     ['Bee Movie [DVD] Widescreen Edition', { title: 'Bee Movie', format: 'dvd' }],
     ['The Lego Movie (2014) (Blu-ray + DVD + Digital)', { title: 'The Lego Movie', year: 2014, format: 'bluray' }],
     ['Fake Trinket Figure', { title: 'Fake Trinket Figure', format: null, type: null }],

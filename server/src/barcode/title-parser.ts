@@ -161,9 +161,10 @@ export function parseProductTitle(raw: string): ParsedTitle {
 
   let type: MediaType | null = null;
   if (platform) type = 'game';
+  // A CD or record is music even when the name mentions a series ("... TV Series Soundtrack CD").
+  else if (musicFormats.length) type = 'music';
   else if (seasons.size || completeSeries || /\btv\s*series\b/i.test(s)) type = 'tv';
   else if (formats.length) type = 'movie';
-  else if (musicFormats.length) type = 'music';
 
   return {
     title,
