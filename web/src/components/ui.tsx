@@ -88,9 +88,22 @@ export function ErrorText({ children }: { children: ReactNode }) {
   return <p className="rounded-lg bg-red-950/60 px-3 py-2 text-sm text-red-200" role="alert">{children}</p>;
 }
 
-export function Cover({ src, alt, className }: { src?: string | null; alt: string; className?: string }) {
-  const [failed, setFailed] = useState(false);
-  if (!src || failed) {
+export function Cover({
+  src,
+  fallback,
+  alt,
+  className,
+}: {
+  src?: string | null;
+  /** Tried when src is missing or fails to load, e.g. the TMDB poster behind a disc cover. */
+  fallback?: string | null;
+  alt: string;
+  className?: string;
+}) {
+  const [step, setStep] = useState(0);
+  const sources = [src, fallback].filter((u, i, a): u is string => !!u && a.indexOf(u) === i);
+  const current = sources[step];
+  if (!current) {
     return (
       <div className={cx('flex aspect-[2/3] items-center justify-center rounded-md bg-neutral-800 p-2 text-center text-xs text-neutral-500', className)}>
         {alt}
@@ -99,11 +112,12 @@ export function Cover({ src, alt, className }: { src?: string | null; alt: strin
   }
   return (
     <img
-      src={src}
+      key={current}
+      src={current}
       alt={alt}
       loading="lazy"
       referrerPolicy="no-referrer"
-      onError={() => setFailed(true)}
+      onError={() => setStep((n) => n + 1)}
       className={cx('aspect-[2/3] rounded-md bg-neutral-800 object-cover', className)}
     />
   );
