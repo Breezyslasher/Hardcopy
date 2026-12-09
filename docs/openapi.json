@@ -1025,6 +1025,30 @@
           "updatedAt"
         ]
       },
+      "ValueTotalInput": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "valueCents": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "count": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Copies with a value in this currency"
+          }
+        },
+        "required": [
+          "currency",
+          "valueCents",
+          "count"
+        ]
+      },
       "SettingsInput": {
         "type": "object",
         "properties": {
@@ -2456,6 +2480,31 @@
           "work",
           "createdAt",
           "updatedAt"
+        ],
+        "additionalProperties": false
+      },
+      "ValueTotal": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "valueCents": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "count": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Copies with a value in this currency"
+          }
+        },
+        "required": [
+          "currency",
+          "valueCents",
+          "count"
         ],
         "additionalProperties": false
       },
@@ -5056,7 +5105,8 @@
                 "updatedAt",
                 "purchaseDate",
                 "purchasePrice",
-                "year"
+                "year",
+                "value"
               ]
             },
             "in": "query",
@@ -5219,13 +5269,21 @@
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
+                    },
+                    "valueTotals": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ValueTotal"
+                      },
+                      "description": "Sum of current values over every copy matching the filters (all pages), per currency"
                     }
                   },
                   "required": [
                     "items",
                     "total",
                     "page",
-                    "pageSize"
+                    "pageSize",
+                    "valueTotals"
                   ],
                   "additionalProperties": false
                 }

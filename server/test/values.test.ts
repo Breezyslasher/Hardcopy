@@ -115,3 +115,37 @@ describe('export', () => {
     expect(csvCell(['x', 'y'])).toBe('x; y');
   });
 });
+
+describe('values in the copy list', () => {
+  it('sorts by current value (unvalued last) and totals the whole filtered set', async () => {
+    const mk = async (type: string, title: string, format: string, cents?: number) => {
+      const w = await ok('POST', '/works', { type, title });
+      const e = await ok('POST', '/editions', { workId: w.id, format });
+      const cp = await ok('POST', '/copies', { editionId: e.id });
+      if (cents !== undefined) await ok('POST', `/copies/${cp.id}/values`, { valueCents: cents, recordedAt: '2026-01-01' });
+      return cp;
+    };
+    const cheap = await mk('movie', 'Cheap Movie', 'dvd', 300);
+    const dear = await mk('movie', 'Dear Movie', 'bluray', 4500);
+    const none = await mk('movie', 'Unvalued Movie', 'dvd');
+    const album = await mk('music', 'Test Album', 'cd', 1200);
+    // An edition-level value counts for copies without their own.
+    const w = await ok('POST', '/works', { type: 'movie', title: 'Edition Valued' });
+    const e = await ok('POST', '/editions', { workId: w.id, format: 'dvd' });
+    const ev = await ok('POST', '/copies', { editionId: e.id });
+    await ok('POST', `/editions/${e.id}/values`, { valueCents: 800, recordedAt: '2026-01-01' });
+
+    const ids = (r: { items: { id: number }[] }) => r.items.map((x) => x.id);
+    const desc = await ok('GET', '/copies?sort=value&order=desc', undefined, 200);
+    expect(ids(desc)).toEqual([dear.id, album.id, ev.id, cheap.id, none.id]);
+    const asc = await ok('GET', '/copies?sort=value&order=asc', undefined, 200);
+    expect(ids(asc)).toEqual([cheap.id, ev.id, album.id, dear.id, none.id]);
+    expect(desc.valueTotals).toEqual([{ currency: 'USD', valueCents: 6800, count: 4 }]);
+
+    // Totals cover every page and follow the filters.
+    const movies = await ok('GET', '/copies?type=movie&pageSize=1', undefined, 200);
+    expect(movies.items).toHaveLength(1);
+    expect(movies.valueTotals).toEqual([{ currency: 'USD', valueCents: 5600, count: 3 }]);
+    expect((await ok('GET', '/copies?type=game', undefined, 200)).valueTotals).toEqual([]);
+  });
+});
