@@ -1,6 +1,7 @@
 import type { CONDITIONS } from '../domain/media.js';
 
 type Condition = (typeof CONDITIONS)[number];
+import { homeRegion, rankPressings } from '../providers/discogs.js';
 import type { ProviderContext } from '../providers/types.js';
 import type { PriceQuote, PricingInput, PricingProvider } from './types.js';
 
@@ -31,6 +32,22 @@ interface Stats {
   blocked_from_sale?: boolean;
 }
 
+/**
+ * The Discogs release for a barcode, for editions added from another source (MusicBrainz,
+ * a product lookup) that carry no Discogs id. Pressings sharing a barcode are ranked like a
+ * scan: the user's country first, unofficial releases last.
+ */
+async function releaseByBarcode(ctx: ProviderContext, barcode: string): Promise<string | null> {
+  const params = new URLSearchParams({ barcode, type: 'release', per_page: '25' });
+  const res = await ctx.http.json<{ results?: { id: number; country?: string; format?: string[] }[] }>(
+    'discogs',
+    `${API}/database/search?${params}`,
+    { headers: headers(ctx), cacheTtl: CACHE_TTL },
+  );
+  const best = rankPressings(res?.results ?? [], homeRegion(ctx.settings))[0];
+  return best ? String(best.id) : null;
+}
+
 const headers = (ctx: ProviderContext) => ({ Authorization: `Discogs token=${ctx.settings.discogsToken}` });
 const cents = (m: Money | null | undefined) =>
   m && typeof m.value === 'number' && Number.isFinite(m.value) && m.value > 0 && m.currency
@@ -41,11 +58,15 @@ export const discogsPricing: PricingProvider = {
   id: 'discogs',
   name: 'Discogs',
   isEnabled: (s) => !!s.discogsToken,
-  applies: (input) => !!input.externalIds.discogs_release,
+  // Music without a Discogs id is matched to a release by its barcode.
+  applies: (input) => !!input.externalIds.discogs_release || (input.type === 'music' && !!input.barcode),
 
   async getValue(ctx, input): Promise<PriceQuote | null> {
-    const id = encodeURIComponent(input.externalIds.discogs_release ?? '');
-    if (!id) return null;
+    const known = input.externalIds.discogs_release;
+    const found = known ?? (input.barcode ? await releaseByBarcode(ctx, input.barcode) : null);
+    if (!found) return null;
+    const id = encodeURIComponent(found);
+    const via = known ? '' : ' (release matched by barcode)';
 
     // 1. Price suggestion for the copy's grade. Discogs only answers this for
     // accounts with seller settings filled in; any failure falls back to stats.
@@ -55,7 +76,7 @@ export const discogsPricing: PricingProvider = {
         cacheTtl: CACHE_TTL,
       });
       const hit = cents(s?.[DISCOGS_GRADES[input.condition]]);
-      if (hit) return { ...hit, conditionBasis: input.condition, basis: 'price suggestion' };
+      if (hit) return { ...hit, conditionBasis: input.condition, basis: `price suggestion${via}` };
     } catch {
       // fall through
     }
@@ -67,6 +88,6 @@ export const discogsPricing: PricingProvider = {
       { headers: headers(ctx), cacheTtl: CACHE_TTL },
     );
     const low = cents(stats?.lowest_price);
-    return low ? { ...low, conditionBasis: null, basis: 'lowest listing' } : null;
+    return low ? { ...low, conditionBasis: null, basis: `lowest listing${via}` } : null;
   },
 };
