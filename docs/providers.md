@@ -57,13 +57,17 @@ Not yet implemented: Hardcover, AniList / MangaDex, Comic Vine, PriceCharting
      native BarcodeDetector it retries ZXing on a few frames (about 1.5 s)
      to pick it up, and otherwise asks for the issue number.
    - Movie / TV: Blu-ray.com first when enabled (exact edition, 0.95 for a
-     single match; the work is enriched from TMDB), then as below.
+     single match; the work is enriched from TMDB), then as below. When a
+     barcode is listed in several countries and exactly one listing is from
+     the user's region while the others are from known other countries, that
+     one gets 0.9 and opens directly. Listings without a country stay a pick
+     list at 0.75.
    - Movie, TV, game, comic (no ISBN), other: UPC lookup -> title parser ->
      TMDB (movie/TV) or IGDB (game). Confidence 0.35-0.8 from title similarity,
      year and platform. Without a metadata key the parsed product name itself is
      offered at 0.3.
    - No type given: music sources first (they answer barcodes directly), then
-     the UPC lookup.
+     Blu-ray.com when enabled, then the UPC lookup.
 3. `status` is `confident` when exactly one match is at or above 0.85,
    `ambiguous` when the user should pick, `none` for manual entry.
 

@@ -284,8 +284,21 @@ async function blurayChain(run: Run, code: string) {
   if (!run.enabled(blurayCom)) return;
   const found = await run.try(blurayCom.id, () => blurayCom.lookupBarcode!(run.deps.ctx, code, {}), []);
   if (!found.length) return;
-  const confidence = found.length === 1 ? 0.95 : 0.75;
-  for (const candidate of found.slice(0, 10)) {
+  // One barcode can be listed in several countries (e.g. the US and Canadian release).
+  // When exactly one listing is from the user's country and every other one is known to be
+  // from elsewhere, that one opens directly. Listings without a country (a 4K + Blu-ray combo
+  // listed twice, say) stay a pick list.
+  const region = homeRegion(run.deps.ctx.settings);
+  const countryOf = (c: Candidate) => (c.edition?.details?.country as string | undefined) ?? null;
+  const isHome = (c: Candidate) => {
+    const country = countryOf(c);
+    return !!country && (country === region || (region === 'GB' && country === 'UK') || isHomeCountry(country, region));
+  };
+  const home = found.filter(isHome);
+  const pick = found.length > 1 && home.length === 1 && found.every((c) => c === home[0] || (countryOf(c) && !isHome(c))) ? home[0] : null;
+  const ordered = pick ? [pick, ...found.filter((c) => c !== pick)] : found;
+  for (const candidate of ordered.slice(0, 10)) {
+    const confidence = found.length === 1 ? 0.95 : candidate === pick ? 0.9 : 0.75;
     let work = candidate.work;
     if (run.enabled(tmdb)) {
       const results = await run.try(
@@ -418,6 +431,8 @@ export async function resolveBarcode(deps: ResolverDeps, code: string, opts: Res
     } else if (!type) {
       // Unknown type: music sources answer barcode queries directly, so try them first.
       await musicChain(run, info.normalized);
+      // Blu-ray.com answers disc barcodes directly, so it goes before the generic UPC lookup.
+      if (!run.matches.length) await blurayChain(run, info.normalized);
       if (!run.matches.length) await upcChain(run, info.normalized, undefined);
     }
   }
