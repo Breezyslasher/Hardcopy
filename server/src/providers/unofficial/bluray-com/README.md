@@ -27,8 +27,12 @@ Live responses send numbers as strings (`"ultrahd":"1"`), use `categoryid`
 rather than `ctid`, wrap product detail in `item`, and barcode results can lack
 `url` and the format flags (the title carries a "4K" / "3D" suffix instead);
 the mapper handles all of these. `categoryid` is 7 for Blu-ray (4K and 3D included)
-and 21 for DVD, as the app's own category classes define them. Barcode results do
-not mark TV releases; a season or "complete series" title is filed as TV.
+and 21 for DVD, as the app's own category classes define them. Neither barcode
+results nor product detail carry a TV flag (checked live with a TV season on DVD,
+2026-12-09), but a TV release's `year` is a range (`"2009-2010"`), so a range, or a
+season or "complete series" title, is filed as TV. Product detail adds only a synopsis,
+release date, page URL and Amazon prices, so a scan makes just the barcode call. DVD
+covers are under `movies/dvdcovers/` rather than `movies/covers/`; both have `_front.jpg`.
 
 ## Capturing the app's traffic (done by the maintainer, locally)
 

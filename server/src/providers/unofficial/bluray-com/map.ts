@@ -72,13 +72,14 @@ function regionLabel(raw: Num | undefined): string | null {
 }
 
 /**
- * The API returns a small thumbnail (`…/covers/<id>_medium.jpg`, about 156x186). The same
+ * The API returns a small thumbnail (`…/covers/<id>_medium.jpg`, about 156x186; DVDs use `dvdcovers/`). The same
  * folder has the full front of the case as `<id>_front.jpg` (about 400x480), which is what
  * a shelf of cases should show.
  */
 export function frontCover(url: string | undefined | null): string | null {
   if (!url) return null;
-  return url.replace(/(\/covers\/\d+)_(?:small|medium|large)\.jpg$/, '$1_front.jpg');
+  // Blu-ray covers live in `covers/`, DVD covers in `dvdcovers/`.
+  return url.replace(/(\/(?:dvd)?covers\/\d+)_(?:small|medium|large)\.jpg$/, '$1_front.jpg');
 }
 
 const steelbookLike = (text: string) => /steel\s*book/i.test(text);
@@ -112,7 +113,8 @@ function baseRelease(item: BlurayItem, upc: string | null): BlurayRelease {
     upc,
     coverUrl: frontCover(item.coverurl0),
     retailerExclusive: (num(item.retailerexclusiveid) ?? 0) > 0 ? 'Retailer exclusive' : null,
-    isTv: flag(item.tv) || flag(item.tvseries),
+    // Barcode results have no TV flag, but a season set's year is a range ("2009-2010").
+    isTv: flag(item.tv) || flag(item.tvseries) || /\b\d{4}\s*-\s*(\d{4})?\s*$/.test(item.year ?? ''),
   };
 }
 

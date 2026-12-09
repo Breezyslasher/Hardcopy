@@ -256,7 +256,19 @@ describe('blu-ray.com provider', () => {
           body: {
             result: 'querygtin',
             version: '0.1',
-            items: [{ categoryid: '21', pid: '7700', gpid: '7701', title: 'Test Show: The Complete First Season', studio: 'Fake Studios', countrycode: 'US', year: '2009' }],
+            // Shape of a live answer for a TV season on DVD: no TV flag, a year range, a DVD cover.
+            items: [
+              {
+                categoryid: '21',
+                pid: '7700',
+                gpid: '7701',
+                title: 'Test Show: The Complete First Season',
+                studio: 'Fake Studios',
+                countrycode: 'US',
+                year: '2009-2010',
+                coverurl0: 'https://images.example.com/movies/dvdcovers/7700_medium.jpg',
+              },
+            ],
           },
         },
       ],
@@ -267,7 +279,12 @@ describe('blu-ray.com provider', () => {
     const m = r.matches[0];
     expect(m.candidate).toMatchObject({
       work: { type: 'tv', title: 'Test Show', year: 2009 },
-      edition: { format: 'dvd', editionName: 'The Complete First Season', details: { seasons: [1], country: 'US' } },
+      edition: {
+        format: 'dvd',
+        editionName: 'The Complete First Season',
+        coverUrl: 'https://images.example.com/movies/dvdcovers/7700_front.jpg',
+        details: { seasons: [1], country: 'US' },
+      },
     });
     const saved = await c.req('POST', '/catalog/add', {
       work: m.candidate.work,
@@ -333,6 +350,12 @@ describe('blu-ray.com provider', () => {
     });
     await c.req('GET', '/barcode/000000000031?type=game');
     expect(calls.some((x) => x.url.includes('blu-ray.com'))).toBe(false);
+  });
+
+  it('files a release with a year range as TV even when the title names no season', () => {
+    const r = releaseFromItem({ pid: 6, categoryid: '21', title: 'Test Miniseries', year: '2001-2001' }, '000000000048')!;
+    expect(r).toMatchObject({ isTv: true, year: 2001, format: 'dvd' });
+    expect(releaseFromItem({ pid: 7, categoryid: '7', title: 'Test Film', year: '2013' }, '000000000055')!.isTv).toBe(false);
   });
 
   it('maps TV flags and multi-year ranges', () => {
