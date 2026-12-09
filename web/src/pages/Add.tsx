@@ -6,6 +6,9 @@ import { ItemForm } from '../components/ItemForm';
 import { Badge, Button, Card, Cover, ErrorText, Input, PageHeader, Select, Spinner, useToast } from '../components/ui';
 import { MEDIA_TYPES, formatLabel, sourceLabel } from '../lib/labels';
 
+/** A pasted URL is opened directly by the server, whatever type is selected. */
+const isLink = (q: string) => /^\s*(https?:\/\/|www\.)\S+\s*$/i.test(q);
+
 export function AddPage() {
   const toast = useToast();
   const [type, setType] = useState<MediaType>(() => (localStorage.getItem('hc.addType') as MediaType | null) || 'movie');
@@ -68,8 +71,8 @@ export function AddPage() {
             </option>
           ))}
         </Select>
-        <Input placeholder="Title, artist, author…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search" autoFocus />
-        <Button type="submit" variant="primary" disabled={!q.trim() || search.isPending || !available.length}>
+        <Input placeholder="Title, artist, author, or paste a link…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search" autoFocus />
+        <Button type="submit" variant="primary" disabled={!q.trim() || search.isPending || (!available.length && !isLink(q))}>
           Search
         </Button>
       </form>
@@ -82,7 +85,12 @@ export function AddPage() {
           or enter it manually.
         </p>
       )}
-      {!!available.length && <p className="text-xs text-neutral-500">Searching {available.map((p) => p.name).join(', ')}</p>}
+      {!!available.length && (
+        <p className="text-xs text-neutral-500">
+          Searching {available.map((p) => p.name).join(', ')}. You can also paste a MusicBrainz, Discogs, TMDB, Open Library or Google Books link to open
+          that exact item.
+        </p>
+      )}
 
       {search.isPending && <Spinner label="Searching…" />}
       <ErrorText>{search.error ? errorMessage(search.error) : null}</ErrorText>

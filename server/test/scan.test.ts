@@ -376,6 +376,28 @@ describe('lookup endpoints', () => {
     expect((await c.req('GET', '/lookup/search?q=x&provider=igdb')).statusCode).toBe(404);
   });
 
+  it('opens a pasted source link directly instead of searching', async () => {
+    const release = {
+      id: '00000000-0000-4000-8000-000000000009',
+      title: 'Test Album Nine',
+      date: '2025-04-10',
+      'artist-credit': [{ name: 'Fake Singer', artist: { id: '00000000-0000-4000-8000-0000000000aa', name: 'Fake Singer' } }],
+      media: [{ format: 'Digital Media', 'track-count': 1 }],
+    };
+    await start([{ match: ['/ws/2/release/00000000-0000-4000-8000-000000000009'], body: release }]);
+    const url = encodeURIComponent('https://musicbrainz.org/release/00000000-0000-4000-8000-000000000009');
+    const s = (await c.req('GET', `/lookup/search?q=${url}&type=music`)).json();
+    expect(s.errors).toEqual([]);
+    expect(s.results).toHaveLength(1);
+    expect(s.results[0]).toMatchObject({ source: 'musicbrainz', work: { title: 'Test Album Nine', creators: ['Fake Singer'] } });
+    // Only the release itself was fetched: no title search ran.
+    expect(calls.filter((x) => x.url.includes('musicbrainz')).every((x) => x.url.includes('/release/00000000'))).toBe(true);
+    // A link to a source with no key says so rather than searching.
+    const d = (await c.req('GET', `/lookup/search?q=${encodeURIComponent('https://www.discogs.com/release/123-Test')}`)).json();
+    expect(d.results).toEqual([]);
+    expect(d.errors[0].source).toBe('discogs');
+  });
+
   it('reports a failing provider in errors without failing the search', async () => {
     await start([
       { match: ['openlibrary.org'], status: 503, body: {} },

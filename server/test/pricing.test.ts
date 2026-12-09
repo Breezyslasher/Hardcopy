@@ -33,6 +33,21 @@ async function album(copy: object = { conditionMedia: 'near_mint' }, externalIds
 }
 
 describe('Discogs pricing', () => {
+  it('matches a release by barcode when the edition has no Discogs id', async () => {
+    const search = {
+      match: ['/database/search', 'barcode=000000000024'],
+      body: { results: [{ id: 900002, country: 'Germany', format: ['CD'] }, { id: 900001, country: 'US', format: ['CD'] }] },
+    };
+    await start([search, { match: ['/marketplace/price_suggestions/'], status: 404, body: {} }, { match: ['/marketplace/stats/900001'], fixture: 'discogs-marketplace-stats.json' }]);
+    const w = await ok('POST', '/works', { type: 'music', title: 'Test Album', creators: ['Fake Band'] });
+    const e = await ok('POST', '/editions', { workId: w.id, format: 'cd', barcode: '000000000024', externalIds: { musicbrainz_release: '00000000-0000-4000-8000-000000000001' } });
+    const copy = await ok('POST', '/copies', { editionId: e.id });
+    const r = await ok('POST', `/copies/${copy.id}/values/refresh`, undefined, 200);
+    // The home-country pressing (US) is priced, not the first result.
+    expect(r.results).toEqual([{ source: 'discogs', status: 'recorded', message: 'lowest listing (release matched by barcode)' }]);
+    expect(r.current).toMatchObject({ source: 'discogs', valueCents: 2499 });
+  });
+
   it("records the price suggestion for the copy's grade", async () => {
     await start([SUGGESTIONS, STATS]);
     const copy = await album({ conditionMedia: 'very_good_plus' });
