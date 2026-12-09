@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { classify, isbn10to13 } from '../src/barcode/codes.js';
 import { titleSimilarity } from '../src/barcode/similarity.js';
 import { gameFormatForPlatform, parseProductTitle } from '../src/barcode/title-parser.js';
+import { parseSourceLink } from '../src/providers/links.js';
 
 describe('classify', () => {
   it('recognizes UPC-A and its EAN-13 form', () => {
@@ -68,5 +69,23 @@ describe('titleSimilarity', () => {
     expect(titleSimilarity('The Matrix', 'matrix')).toBe(1);
     expect(titleSimilarity('Test Movie', 'Test Movie Returns')).toBeGreaterThan(0.6);
     expect(titleSimilarity('Test Movie', 'Completely Different')).toBeLessThan(0.3);
+  });
+});
+
+describe('parseSourceLink', () => {
+  it.each([
+    ['https://musicbrainz.org/release/00000000-0000-4000-8000-000000000009', { provider: 'musicbrainz', id: '00000000-0000-4000-8000-000000000009' }],
+    ['https://www.discogs.com/release/123456-Fake-Artist-Fake-Title', { provider: 'discogs', id: '123456' }],
+    ['https://www.discogs.com/de/release/123456', { provider: 'discogs', id: '123456' }],
+    ['https://www.themoviedb.org/tv/1396-fake-show', { provider: 'tmdb', id: 'tv/1396' }],
+    ['themoviedb.org/movie/603', { provider: 'tmdb', id: 'movie/603' }],
+    ['https://openlibrary.org/works/OL45804W/Fake_Title', { provider: 'openlibrary', id: 'OL45804W' }],
+    ['https://books.google.com/books?id=abcDEF123&hl=en', { provider: 'googlebooks', id: 'abcDEF123' }],
+    ['https://www.google.com/books/edition/Fake_Title/abcDEF123?hl=en', { provider: 'googlebooks', id: 'abcDEF123' }],
+  ])('%s', (url, expected) => expect(parseSourceLink(url)).toEqual(expected));
+  it('leaves titles and unknown links alone', () => {
+    expect(parseSourceLink('The Matrix')).toBeNull();
+    expect(parseSourceLink('https://www.discogs.com/master/123')).toBeNull();
+    expect(parseSourceLink('https://example.com/release/1')).toBeNull();
   });
 });

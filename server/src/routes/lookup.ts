@@ -6,6 +6,7 @@ import { requireUser } from '../lib/auth.js';
 import { HttpError, notFound } from '../lib/errors.js';
 import { ErrorResponse } from '../lib/schemas.js';
 import { enabledProviders, getProvider, PROVIDERS } from '../providers/index.js';
+import { parseSourceLink } from '../providers/links.js';
 import { Candidate, type ProviderContext } from '../providers/types.js';
 
 const ProviderInfo = z
@@ -62,7 +63,9 @@ export const lookupRoutes: FastifyPluginAsyncZod = async (app) => {
         summary: 'Search remote metadata sources',
         description:
           'Queries every configured provider for the type (or only `provider`) and returns candidates ' +
-          'to pre-fill a work and edition. A failing provider is reported in `errors` and skipped.',
+          'to pre-fill a work and edition. A failing provider is reported in `errors` and skipped. ' +
+          'When `q` is a link to an item on a source (a MusicBrainz or Discogs release, a TMDB movie or show, ' +
+          'an Open Library work or a Google Books volume), that item is fetched directly and returned alone.',
         querystring: z.object({
           q: z.string().trim().min(1),
           type: MediaType.optional(),
@@ -80,6 +83,20 @@ export const lookupRoutes: FastifyPluginAsyncZod = async (app) => {
     async (request) => {
       const { q, type, provider, year, platform, limit } = request.query;
       const c = ctx();
+      const link = parseSourceLink(q);
+      if (link) {
+        const p = getProvider(link.provider);
+        if (!p?.getById || !p.isEnabled(c.settings)) {
+          return { results: [], errors: [{ source: link.provider, message: `${p?.name ?? link.provider} is not set up, so its links cannot be opened` }] };
+        }
+        try {
+          const found = await p.getById(c, link.id);
+          return { results: found ? [found] : [], errors: [] };
+        } catch (err) {
+          request.log.warn({ provider: p.id, err: (err as Error).message }, 'metadata link lookup failed');
+          return { results: [], errors: [{ source: p.id, message: (err as Error).message }] };
+        }
+      }
       let providers = enabledProviders(c.settings, type).filter((p) => p.search);
       if (provider) {
         providers = providers.filter((p) => p.id === provider);
