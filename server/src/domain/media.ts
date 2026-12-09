@@ -174,3 +174,24 @@ export function convertPrintEdition(to: PrintType, format: string, details: Reco
   const kept = Object.fromEntries(Object.entries(details ?? {}).filter(([k]) => k in shape));
   return { format: FORMAT_CONVERSION[to](format), details: kept };
 }
+
+/**
+ * Converts an edition to another media type (a disc filed as a movie that is really a concert
+ * film, say). The format is kept when the new type allows it, else `fallbackFormat` is used;
+ * details fields the new type lacks are dropped. Null when no allowed format is known.
+ * Book, comic and manga use convertPrintEdition, which maps their formats onto each other.
+ */
+export function convertEdition(
+  to: MediaType,
+  format: string,
+  details: Record<string, unknown>,
+  fallbackFormat?: string | null,
+): { format: string; details: Record<string, unknown> } | null {
+  const allowed = FORMATS[to] as readonly string[] | null;
+  const fits = (f: string | null | undefined): f is string => !!f && (!allowed || allowed.includes(f));
+  const next = fits(format) ? format : fits(fallbackFormat) ? fallbackFormat : null;
+  if (!next) return null;
+  const shape = (EditionDetails[to] as unknown as { shape?: Record<string, unknown> }).shape;
+  const kept = shape ? Object.fromEntries(Object.entries(details ?? {}).filter(([k]) => k in shape)) : { ...(details ?? {}) };
+  return { format: next, details: kept };
+}

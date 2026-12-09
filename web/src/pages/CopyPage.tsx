@@ -4,7 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { api, type Copy, errorMessage, unwrap } from '../api/client';
 import { type CopyState, FullCopyFields, copyBody } from '../components/CopyFields';
 import { Badge, Button, Card, EditionCover, ErrorText, Field, Input, Select, Spinner, useToast } from '../components/ui';
-import { completenessLabel, conditionLabel, formatLabel, money, typeLabel } from '../lib/labels';
+import { MEDIA_TYPES, completenessLabel, conditionLabel, formatLabel, money, typeLabel } from '../lib/labels';
 import { useCollections } from '../lib/collections';
 import { ValueCard } from '../components/ValueCard';
 import { useEnums } from '../lib/useEnums';
@@ -86,8 +86,6 @@ function EditEdition({ copy, onDone }: { copy: Copy; onDone: () => void }) {
   });
   const shared = (siblings.data?.total ?? 1) > 1;
   const renaming = s.title.trim() !== w.title || s.year !== (w.year?.toString() ?? '');
-  const printTypes = ['book', 'comic', 'manga'] as const;
-  const canRetype = (printTypes as readonly string[]).includes(w.type);
   const formats = enums.data?.formats[s.type] ?? null;
   const save = useMutation({
     mutationFn: async () => {
@@ -114,7 +112,12 @@ function EditEdition({ copy, onDone }: { copy: Copy; onDone: () => void }) {
         await unwrap(
           api.PATCH('/api/v1/works/{id}', {
             params: { path: { id: w.id } },
-            body: { title: s.title.trim(), year: Number.isInteger(year) ? year : null, ...(s.type !== w.type ? { type: s.type } : {}) },
+            body: {
+              title: s.title.trim(),
+              year: Number.isInteger(year) ? year : null,
+              // Other editions of the title keep their format when the new type allows it, else take this one.
+              ...(s.type !== w.type ? { type: s.type, editionFormat: s.format } : {}),
+            },
           }),
         );
       }
@@ -174,24 +177,22 @@ function EditEdition({ copy, onDone }: { copy: Copy; onDone: () => void }) {
           <Input value={s.title} onChange={(ev) => set({ ...s, title: ev.target.value })} />
         </Field>
         {f('year', 'Year')}
-        {canRetype && (
-          <Field label="Type" hint={s.type !== w.type && !split ? 'Applies to every edition of this title' : undefined}>
-            <Select
-              value={s.type}
-              onChange={(ev) => {
-                const type = ev.target.value as typeof s.type;
-                const next = enums.data?.formats[type] ?? [];
-                set({ ...s, type, format: next.includes(s.format) ? s.format : '' });
-              }}
-            >
-              {printTypes.map((t) => (
-                <option key={t} value={t}>
-                  {typeLabel(t)}
-                </option>
-              ))}
-            </Select>
-          </Field>
-        )}
+        <Field label="Type" hint={s.type !== w.type && !split ? 'Applies to every edition of this title' : undefined}>
+          <Select
+            value={s.type}
+            onChange={(ev) => {
+              const type = ev.target.value as typeof s.type;
+              const next = enums.data?.formats[type] ?? [];
+              set({ ...s, type, format: next.includes(s.format) ? s.format : '' });
+            }}
+          >
+            {MEDIA_TYPES.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.label}
+              </option>
+            ))}
+          </Select>
+        </Field>
         <Field label="Format">
           {formats ? (
             <Select value={s.format} onChange={(ev) => set({ ...s, format: ev.target.value })}>

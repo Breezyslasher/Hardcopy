@@ -2,7 +2,7 @@ import { and, asc, count, desc, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { editions, works } from '../db/schema.js';
-import { convertPrintEdition, isPrintType, MediaType } from '../domain/media.js';
+import { convertEdition, convertPrintEdition, isPrintType, MediaType } from '../domain/media.js';
 import { requireUser } from '../lib/auth.js';
 import { badRequest, conflict, notFound } from '../lib/errors.js';
 import { resolveBarcode } from '../barcode/resolver.js';
@@ -134,10 +134,18 @@ export const workRoutes: FastifyPluginAsyncZod = async (app) => {
         tags: ['works'],
         summary: 'Update a work',
         description:
-          'Changing the type is refused while editions exist, except between book, comic and manga: then every edition is converted ' +
-          '(e.g. paperback to trade paperback; details fields the new type lacks are dropped).',
+          'Changing the type converts every edition of the work. Between book, comic and manga formats are mapped ' +
+          '(e.g. paperback to trade paperback). Otherwise an edition keeps its format when the new type allows it ' +
+          '(a DVD filed as a movie that is a concert film becomes a music DVD), else takes `editionFormat`; the change is ' +
+          'refused (409) when an edition would have no allowed format. Details fields the new type lacks are dropped.',
         params: IdParam,
-        body: WorkInput.partial(),
+        body: WorkInput.partial().extend({
+          editionFormat: z
+            .string()
+            .min(1)
+            .optional()
+            .describe("With a type change: the format for editions whose format the new type does not allow"),
+        }),
         response: { 200: Work, 404: ErrorResponse, 409: ErrorResponse },
       },
     },
@@ -145,20 +153,24 @@ export const workRoutes: FastifyPluginAsyncZod = async (app) => {
       const { id } = request.params;
       const existing = db.select().from(works).where(eq(works.id, id)).get();
       if (!existing) throw notFound('Work');
-      const to = request.body.type;
+      const { editionFormat, ...body } = request.body;
+      const to = body.type;
       const changing = to !== undefined && to !== existing.type;
       const eds = changing ? db.select().from(editions).where(eq(editions.workId, id)).all() : [];
-      // Book, comic and manga editions are converted along with the work; other types keep the old rule.
-      if (eds.length && !(isPrintType(existing.type) && isPrintType(to!))) {
-        throw conflict('Cannot change the type of a work that has editions (only between book, comic and manga)');
-      }
+      // Every edition is converted along with the work.
+      const converted = eds.map((ed) => {
+        const details = (ed.details ?? {}) as Record<string, unknown>;
+        const conv =
+          isPrintType(existing.type) && isPrintType(to!) ? convertPrintEdition(to, ed.format, details) : convertEdition(to!, ed.format, details, editionFormat);
+        if (!conv) throw conflict(`Edition ${ed.id} has format "${ed.format}", which ${to} does not allow: send editionFormat with the new format`);
+        return { id: ed.id, ...conv };
+      });
       const now = new Date().toISOString();
       const row = db.transaction((tx) => {
-        for (const ed of eds) {
-          const conv = convertPrintEdition(to as 'book', ed.format, (ed.details ?? {}) as Record<string, unknown>);
-          tx.update(editions).set({ format: conv.format, details: conv.details, updatedAt: now }).where(eq(editions.id, ed.id)).run();
+        for (const ed of converted) {
+          tx.update(editions).set({ format: ed.format, details: ed.details, updatedAt: now }).where(eq(editions.id, ed.id)).run();
         }
-        return tx.update(works).set({ ...request.body, updatedAt: now }).where(eq(works.id, id)).returning().get()!;
+        return tx.update(works).set({ ...body, updatedAt: now }).where(eq(works.id, id)).returning().get()!;
       });
       return toWork(row);
     },
