@@ -48,6 +48,8 @@ export const EditionDetails = {
       slipcover: z.boolean().optional(),
       digibook: z.boolean().optional(),
       retailerExclusive: z.string().optional(),
+      /** Release country, e.g. "US" (from Blu-ray.com). */
+      country: z.string().optional(),
     })
     .strict(),
   tv: z
@@ -58,6 +60,7 @@ export const EditionDetails = {
       steelbook: z.boolean().optional(),
       slipcover: z.boolean().optional(),
       retailerExclusive: z.string().optional(),
+      country: z.string().optional(),
     })
     .strict(),
   music: z
