@@ -43,6 +43,7 @@ export const RATE_LIMITS: Record<string, number> = {
   twitch: 1000,
   upcitemdb: 2000,
   ebay: 500,
+  covers: 50,
   // Unofficial provider: hard floor of one request per 2 seconds.
   bluray_com: 2000,
 };
@@ -126,6 +127,24 @@ export class HttpClient {
         .run();
     }
     return body;
+  }
+
+  /**
+   * Raw GET for binary content (cover images): rate limited, proper User-Agent
+   * and timeout, redirects not followed so the caller can check each hop.
+   */
+  async fetchRaw(provider: string, url: string, headers: Record<string, string> = {}, timeoutMs?: number): Promise<Response> {
+    await this.throttle(provider);
+    try {
+      return await this.fetchImpl(url, {
+        method: 'GET',
+        headers: { 'User-Agent': USER_AGENT, Accept: 'image/*', ...headers },
+        redirect: 'manual',
+        signal: AbortSignal.timeout(timeoutMs ?? this.opts.timeoutMs ?? 15000),
+      });
+    } catch (err) {
+      throw new ProviderError(provider, `request failed: ${(err as Error).message}`);
+    }
   }
 
   pruneCache(): number {
