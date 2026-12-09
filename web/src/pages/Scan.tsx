@@ -4,7 +4,7 @@ import { Link } from 'react-router';
 import { api, type BarcodeMatch, type BarcodeResolution, type Candidate, errorMessage, type MediaType, unwrap } from '../api/client';
 import { ItemForm, type SavedResult } from '../components/ItemForm';
 import { Badge, Button, Card, EditionCover, ErrorText, Input, PageHeader, Spinner, cx } from '../components/ui';
-import { MEDIA_TYPES, formatLabel, sourceLabel } from '../lib/labels';
+import { MEDIA_TYPES, formatLabel, sourceLabel, typeLabel } from '../lib/labels';
 import { Scanner, decodeImageFile } from '../scan/Scanner';
 
 type Step =
@@ -19,6 +19,19 @@ const blankCandidate = (type: MediaType, barcode: string): Candidate => ({
   work: { type, title: '', creators: [], externalIds: {} },
   edition: { barcode },
 });
+
+/** Movies and TV share sources and formats, so mixing those two up is not worth a warning. */
+const typeFamily = (t: string) => (t === 'movie' || t === 'tv' ? 'video' : t);
+
+/**
+ * The type the product name points to when it clearly differs from the type chosen for the
+ * scan: a CD scanned with TV selected, say. Null when nothing was chosen or they agree.
+ */
+function mismatchedType(res: BarcodeResolution, chosen: MediaType | ''): MediaType | null {
+  const named = res.parsedTitle?.type;
+  if (!chosen || !named || typeFamily(named) === typeFamily(chosen)) return null;
+  return named;
+}
 
 function MatchRow({ m, onPick }: { m: BarcodeMatch; onPick: () => void }) {
   const c = m.candidate;
@@ -54,12 +67,14 @@ export function ScanPage() {
   const fileRef = useRef<HTMLInputElement>(null);
 
   const resolve = useMutation({
-    mutationFn: ({ code, issue }: { code: string; issue?: string }) =>
-      unwrap(
+    mutationFn: ({ code, issue, as }: { code: string; issue?: string; as?: MediaType }) => {
+      const t = as ?? type;
+      return unwrap(
         api.GET('/api/v1/barcode/{code}', {
-          params: { path: { code }, query: { ...(type ? { type } : {}), ...(issue ? { issue } : {}) } },
+          params: { path: { code }, query: { ...(t ? { type: t } : {}), ...(issue ? { issue } : {}) } },
         }),
-      ),
+      );
+    },
     onSuccess: (res) => {
       const top = res.matches[0];
       if (res.status === 'confident' && top) setStep({ kind: 'review', res, match: top });
@@ -95,6 +110,31 @@ export function ScanPage() {
     setManual('');
     setIssue('');
     setStep({ kind: 'scan' });
+  };
+
+  /** Offers to look the barcode up again as the type its product name points to. */
+  const typeHint = (res: BarcodeResolution) => {
+    const suggested = mismatchedType(res, type);
+    if (!suggested) return null;
+    const label = typeLabel(suggested);
+    return (
+      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-700/60 bg-amber-950/40 p-3 text-sm">
+        <p className="min-w-0 flex-1">
+          This looks like {label.toLowerCase() === 'music' ? 'music' : `a ${label.toLowerCase()}`}, but {typeLabel(type)} is selected
+          {res.parsedTitle?.productName ? ` ("${res.parsedTitle.productName}")` : ''}.
+        </p>
+        <Button
+          variant="primary"
+          onClick={() => {
+            pickType(suggested);
+            setStep({ kind: 'scan' });
+            resolve.mutate({ code: res.barcode, as: suggested });
+          }}
+        >
+          Scan as {label}
+        </Button>
+      </div>
+    );
   };
 
   if (step.kind === 'saved') {
@@ -135,6 +175,7 @@ export function ScanPage() {
     return (
       <div className="space-y-4">
         <PageHeader title={m ? (m.source === 'local' ? 'In your catalog' : 'Confirm') : 'Add manually'} />
+        {m?.source !== 'local' && typeHint(step.res)}
         <Card>
           <ItemForm
             key={m ? `${m.source}:${m.candidate.sourceId}` : 'manual'}
@@ -160,6 +201,7 @@ export function ScanPage() {
         <p className="font-mono text-sm text-neutral-400">
           {res.barcode} {!res.validChecksum && <Badge tone="warn">checksum invalid: check the digits</Badge>}
         </p>
+        {typeHint(res)}
         {!!res.sourcesTried.length && (
           <p className="text-xs text-neutral-500">Checked: {res.sourcesTried.map(sourceLabel).join(' → ')}</p>
         )}
@@ -228,7 +270,7 @@ export function ScanPage() {
 
       {resolve.isPending ? (
         <Card className="flex h-48 items-center justify-center">
-          <Spinner label={`Looking up ${resolve.variables}…`} />
+          <Spinner label={`Looking up ${resolve.variables?.code ?? ""}…`} />
         </Card>
       ) : (
         <Scanner key={resolve.submittedAt} onDetected={onCode} />
