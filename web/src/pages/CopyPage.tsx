@@ -79,6 +79,13 @@ function EditEdition({ copy, onDone }: { copy: Copy; onDone: () => void }) {
   });
   // Split this edition off into a title of its own (e.g. a volume filed under another volume).
   const [split, setSplit] = useState(false);
+  // How many editions share this title: renaming the title renames it for all of them.
+  const siblings = useQuery({
+    queryKey: ['editions', 'byWork', w.id],
+    queryFn: () => unwrap(api.GET('/api/v1/editions', { params: { query: { workId: w.id, pageSize: 1 } } })),
+  });
+  const shared = (siblings.data?.total ?? 1) > 1;
+  const renaming = s.title.trim() !== w.title || s.year !== (w.year?.toString() ?? '');
   const printTypes = ['book', 'comic', 'manga'] as const;
   const canRetype = (printTypes as readonly string[]).includes(w.type);
   const formats = enums.data?.formats[s.type] ?? null;
@@ -152,7 +159,20 @@ function EditEdition({ copy, onDone }: { copy: Copy; onDone: () => void }) {
         </span>
       </label>
       <div className="grid gap-4 sm:grid-cols-2">
-        {f('title', 'Title')}
+        <Field
+          label="Title"
+          hint={
+            shared && !split ? (
+              <span className={renaming ? 'text-amber-400' : undefined}>
+                {renaming
+                  ? `This renames the title for all ${siblings.data!.total} editions filed under it. To rename only this edition, tick "Make this edition a separate title" above.`
+                  : `Shared by ${siblings.data!.total} editions.`}
+              </span>
+            ) : undefined
+          }
+        >
+          <Input value={s.title} onChange={(ev) => set({ ...s, title: ev.target.value })} />
+        </Field>
         {f('year', 'Year')}
         {canRetype && (
           <Field label="Type" hint={s.type !== w.type && !split ? 'Applies to every edition of this title' : undefined}>
