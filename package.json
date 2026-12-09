@@ -1,0 +1,19 @@
+{
+  "name": "hardcopy",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Self-hosted catalog for physical media you own",
+  "license": "MIT",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "postinstall": "npm --prefix server install",
+    "dev": "npm --prefix server run dev",
+    "build": "npm --prefix server run build",
+    "test": "npm --prefix server test",
+    "typecheck": "npm --prefix server run typecheck",
+    "lint": "npm --prefix server run typecheck",
+    "db:generate": "npm --prefix server run db:generate",
+    "db:migrate": "npm --prefix server run db:migrate"
+  }
+}

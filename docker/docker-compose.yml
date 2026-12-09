@@ -1,0 +1,34 @@
+# Hardcopy: minimal install. `docker compose up -d`, then open http://<server>:8080
+# and create the admin account. No .env file needed; every setting (API keys,
+# currency, marketplace...) is edited in the Settings page and stored in /data.
+services:
+  hardcopy:
+    image: ghcr.io/breezyslasher/hardcopy:latest
+    container_name: hardcopy
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    volumes:
+      # Database, session secret and cached covers. Back this folder up.
+      - ./hardcopy-data:/data
+    # If the container cannot write to the volume, set the user to the owner of
+    # the host folder (e.g. on OpenMediaVault: `id <your user>`):
+    # user: "1000:100"
+    # environment:
+    #   All optional. Values set here override the Settings page and are read-only there.
+    #   PORT: "8080"                         # port inside the container
+    #   LOG_LEVEL: "info"                    # trace | debug | info | warn | error
+    #   HARDCOPY_SECURE_COOKIES: "true"      # set when served over HTTPS (reverse proxy)
+    #   HARDCOPY_CURRENCY: "USD"
+    #   HARDCOPY_LANGUAGE: "en-US"
+    #   HARDCOPY_EBAY_MARKETPLACE: "EBAY_US"
+    #   HARDCOPY_PRICE_REFRESH_DAYS: "7"
+    #   TMDB_API_KEY: ""
+    #   DISCOGS_TOKEN: ""
+    #   IGDB_CLIENT_ID: ""
+    #   IGDB_CLIENT_SECRET: ""
+    #   GOOGLE_BOOKS_API_KEY: ""
+    #   PRICECHARTING_TOKEN: ""
+    #   EBAY_CLIENT_ID: ""
+    #   EBAY_CLIENT_SECRET: ""
+    #   UPCITEMDB_KEY: ""

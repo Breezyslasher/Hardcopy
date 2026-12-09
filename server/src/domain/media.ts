@@ -1,0 +1,144 @@
+import { z } from 'zod';
+
+export const MEDIA_TYPES = ['movie', 'tv', 'music', 'book', 'manga', 'comic', 'game', 'other'] as const;
+export const MediaType = z.enum(MEDIA_TYPES);
+export type MediaType = z.infer<typeof MediaType>;
+
+const VIDEO_FORMATS = ['4k_uhd', 'bluray', 'bluray_3d', 'dvd', 'hd_dvd', 'vhs', 'laserdisc', 'umd'] as const;
+
+/** Allowed edition formats per media type. `other` accepts any non-empty string. */
+export const FORMATS = {
+  movie: VIDEO_FORMATS,
+  tv: VIDEO_FORMATS,
+  music: ['vinyl_lp', 'vinyl_ep', 'vinyl_7', 'vinyl_10', 'vinyl_12', 'cd', 'cassette', 'minidisc'],
+  book: ['hardcover', 'paperback', 'mass_market'],
+  manga: ['tankobon', 'omnibus', 'box_set'],
+  comic: ['single_issue', 'trade_paperback', 'hardcover', 'omnibus'],
+  // For games the platform lives in details.platform; format is the physical medium.
+  game: ['cartridge', 'disc', 'card', 'umd', 'digital_code', 'cassette', 'floppy', 'other'],
+  other: null,
+} as const satisfies Record<MediaType, readonly string[] | null>;
+
+export const CONDITIONS = [
+  'mint',
+  'near_mint',
+  'very_good_plus',
+  'very_good',
+  'good_plus',
+  'good',
+  'fair',
+  'poor',
+] as const;
+export const Condition = z.enum(CONDITIONS);
+
+export const COMPLETENESS = ['sealed', 'complete', 'loose', 'incomplete'] as const;
+export const Completeness = z.enum(COMPLETENESS);
+
+const optInt = z.number().int().nonnegative().optional();
+
+/** Per-type schemas for `editions.details`. Unknown keys are rejected. */
+export const EditionDetails = {
+  movie: z
+    .object({
+      runtimeMinutes: optInt,
+      aspectRatio: z.string().optional(),
+      audio: z.array(z.string()).optional(),
+      subtitles: z.array(z.string()).optional(),
+      steelbook: z.boolean().optional(),
+      slipcover: z.boolean().optional(),
+      digibook: z.boolean().optional(),
+      retailerExclusive: z.string().optional(),
+    })
+    .strict(),
+  tv: z
+    .object({
+      seasons: z.array(z.number().int().nonnegative()).optional(),
+      completeSeries: z.boolean().optional(),
+      episodeCount: optInt,
+      steelbook: z.boolean().optional(),
+      slipcover: z.boolean().optional(),
+      retailerExclusive: z.string().optional(),
+    })
+    .strict(),
+  music: z
+    .object({
+      tracks: z
+        .array(
+          z.object({
+            position: z.string(),
+            title: z.string(),
+            duration: z.string().optional(),
+          }),
+        )
+        .optional(),
+      country: z.string().optional(),
+      pressing: z.string().optional(),
+      color: z.string().optional(),
+      rpm: z.union([z.literal(33), z.literal(45), z.literal(78)]).optional(),
+    })
+    .strict(),
+  book: z
+    .object({
+      isbn13: z.string().optional(),
+      isbn10: z.string().optional(),
+      pageCount: optInt,
+      printing: z.string().optional(),
+      language: z.string().optional(),
+    })
+    .strict(),
+  manga: z
+    .object({
+      series: z.string().optional(),
+      volumeNumber: z.number().nonnegative().optional(),
+      isbn13: z.string().optional(),
+      pageCount: optInt,
+      language: z.string().optional(),
+    })
+    .strict(),
+  comic: z
+    .object({
+      series: z.string().optional(),
+      issueNumber: z.string().optional(),
+      volume: z.string().optional(),
+      coverVariant: z.string().optional(),
+      isbn13: z.string().optional(),
+      pageCount: optInt,
+    })
+    .strict(),
+  game: z
+    .object({
+      platform: z.string().min(1),
+      includes: z.array(z.string()).optional(),
+    })
+    .strict(),
+  other: z.record(z.string(), z.unknown()),
+} satisfies Record<MediaType, z.ZodType>;
+
+export interface EditionValidationError {
+  path: string;
+  message: string;
+}
+
+/** Validates an edition's format and details against its work's media type. */
+export function validateEditionForType(
+  type: MediaType,
+  format: string,
+  details: unknown,
+): { details: Record<string, unknown> } | { errors: EditionValidationError[] } {
+  const errors: EditionValidationError[] = [];
+  const allowed = FORMATS[type] as readonly string[] | null;
+  if (allowed && !allowed.includes(format)) {
+    errors.push({
+      path: 'format',
+      message: `Invalid format "${format}" for ${type}. Allowed: ${allowed.join(', ')}`,
+    });
+  }
+  const parsed = EditionDetails[type].safeParse(details ?? {});
+  if (!parsed.success) {
+    for (const issue of parsed.error.issues) {
+      errors.push({ path: ['details', ...issue.path].join('.'), message: issue.message });
+    }
+  }
+  if (errors.length) return { errors };
+  return { details: parsed.data as Record<string, unknown> };
+}

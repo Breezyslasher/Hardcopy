@@ -1,0 +1,12 @@
+node_modules/
+dist/
+/data/
+server/data/
+*.db
+*.db-shm
+*.db-wal
+session-secret
+.env
+.env.*
+coverage/
+.DS_Store
