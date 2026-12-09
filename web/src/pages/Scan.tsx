@@ -102,6 +102,14 @@ export function ScanPage() {
       <div className="space-y-4">
         <PageHeader title="Scan" />
         <Card className="space-y-4 text-center">
+          <EditionCover
+            editionCover={step.result.editionCover}
+            workCover={step.result.workCover}
+            format={step.result.format}
+            type={step.result.type}
+            alt={step.result.title}
+            className="mx-auto w-40"
+          />
           <p className="text-lg">
             Saved <span className="font-semibold">{step.result.title}</span>
           </p>
