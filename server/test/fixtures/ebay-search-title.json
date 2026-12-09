@@ -1,0 +1,14 @@
+{
+  "href": "https://api.ebay.com/buy/browse/v1/item_summary/search?q=Fake+Movie&limit=50",
+  "total": 6,
+  "limit": 50,
+  "offset": 0,
+  "itemSummaries": [
+    { "itemId": "v1|200000000001|0", "title": "Fake Movie Blu-ray", "price": { "value": "8.00", "currency": "USD" } },
+    { "itemId": "v1|200000000002|0", "title": "FAKE MOVIE (Blu-ray, 2001)", "price": { "value": "10.00", "currency": "USD" } },
+    { "itemId": "v1|200000000003|0", "title": "Fake Movie [Blu-ray] w/ slipcover", "price": { "value": "12.00", "currency": "USD" } },
+    { "itemId": "v1|200000000004|0", "title": "Fake Movie Blu-ray lot of 5 movies", "price": { "value": "40.00", "currency": "USD" } },
+    { "itemId": "v1|200000000005|0", "title": "Another Fake Film Blu-ray", "price": { "value": "3.00", "currency": "USD" } },
+    { "itemId": "v1|200000000006|0", "title": "Fake Movie Blu-ray (sealed)", "price": { "value": "15.00", "currency": "USD" } }
+  ]
+}

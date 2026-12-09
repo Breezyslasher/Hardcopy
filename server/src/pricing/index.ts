@@ -1,7 +1,7 @@
 import { eq, sql } from 'drizzle-orm';
 import type { Db } from '../db/index.js';
-import { copies, editions, pricePoints } from '../db/schema.js';
-import type { CONDITIONS } from '../domain/media.js';
+import { copies, editions, pricePoints, works } from '../db/schema.js';
+import type { CONDITIONS, MediaType } from '../domain/media.js';
 
 type Condition = (typeof CONDITIONS)[number];
 import { getAllSettings } from '../domain/settings.js';
@@ -9,9 +9,10 @@ import { type PricePoint, toPricePoint } from '../domain/values.js';
 import type { HttpClient } from '../providers/http.js';
 import type { ProviderContext } from '../providers/types.js';
 import { discogsPricing } from './discogs.js';
+import { ebayPricing } from './ebay.js';
 import type { PricingInput, PricingProvider } from './types.js';
 
-export const PRICING_PROVIDERS: PricingProvider[] = [discogsPricing];
+export const PRICING_PROVIDERS: PricingProvider[] = [discogsPricing, ebayPricing];
 
 export interface RefreshResult {
   source: string;
@@ -26,23 +27,44 @@ function valuationCondition(copy: { conditionMedia: string | null; completeness:
   return (copy.conditionMedia as Condition | null) ?? 'near_mint';
 }
 
-/** Asks every enabled, applicable pricing source for a copy's value and appends what it returns. */
-export async function refreshCopyValue(db: Db, ctx: ProviderContext, copyId: number): Promise<RefreshResult[] | null> {
-  const row = db
-    .select({ copy: copies, edition: editions })
+type Row = { copy: typeof copies.$inferSelect; edition: typeof editions.$inferSelect; work: typeof works.$inferSelect };
+
+function selectRows(db: Db) {
+  return db
+    .select({ copy: copies, edition: editions, work: works })
     .from(copies)
     .innerJoin(editions, eq(editions.id, copies.editionId))
-    .where(eq(copies.id, copyId))
-    .get();
-  if (!row) return null;
-  const input: PricingInput = {
+    .innerJoin(works, eq(works.id, editions.workId));
+}
+
+function toInput(row: Row, currency: string): PricingInput {
+  return {
+    type: row.work.type as MediaType,
+    title: row.work.title,
+    year: row.work.year ?? null,
+    format: row.edition.format,
+    editionName: row.edition.editionName ?? null,
+    barcode: row.edition.barcode ?? null,
+    details: (row.edition.details ?? {}) as Record<string, unknown>,
     externalIds: (row.edition.externalIds ?? {}) as Record<string, string>,
     condition: valuationCondition(row.copy),
-    currency: ctx.settings.currency ?? 'USD',
+    currency,
   };
+}
+
+/** Asks every enabled, applicable pricing source for a copy's value and appends what it returns. */
+export async function refreshCopyValue(
+  db: Db,
+  ctx: ProviderContext,
+  copyId: number,
+  only?: PricingProvider,
+): Promise<RefreshResult[] | null> {
+  const row = selectRows(db).where(eq(copies.id, copyId)).get();
+  if (!row) return null;
+  const input = toInput(row, ctx.settings.currency ?? 'USD');
   const results: RefreshResult[] = [];
-  for (const p of PRICING_PROVIDERS) {
-    if (!p.isEnabled(ctx.settings) || !input.externalIds[p.externalIdKey]) continue;
+  for (const p of only ? [only] : PRICING_PROVIDERS) {
+    if (!p.isEnabled(ctx.settings) || !p.applies(input)) continue;
     try {
       const quote = await p.getValue(ctx, input);
       if (!quote) {
@@ -69,15 +91,21 @@ export async function refreshCopyValue(db: Db, ctx: ProviderContext, copyId: num
   return results;
 }
 
-/** Copy ids a source should price: has the source's id and no value from it newer than `cutoff`. */
-function dueCopies(db: Db, p: PricingProvider, cutoff: string, limit: number): number[] {
-  const rows = db.all<{ id: number }>(sql`
-    SELECT c.id AS id FROM copies c JOIN editions e ON e.id = c.edition_id
-    WHERE json_extract(e.external_ids, ${'$.' + p.externalIdKey}) IS NOT NULL
-      AND COALESCE((SELECT max(recorded_at) FROM price_points pp WHERE pp.copy_id = c.id AND pp.source = ${p.id}), '') < ${cutoff}
-    ORDER BY COALESCE((SELECT max(recorded_at) FROM price_points pp WHERE pp.copy_id = c.id AND pp.source = ${p.id}), ''), c.id
-    LIMIT ${limit}`);
-  return rows.map((r) => r.id);
+/** Copy ids a source should price: it applies to them and has no value newer than `cutoff`. Oldest first. */
+function dueCopies(db: Db, p: PricingProvider, cutoff: string, currency: string): number[] {
+  const last = new Map(
+    db
+      .all<{ id: number; at: string }>(
+        sql`SELECT copy_id AS id, max(recorded_at) AS at FROM price_points WHERE source = ${p.id} AND copy_id IS NOT NULL GROUP BY copy_id`,
+      )
+      .map((r) => [r.id, r.at]),
+  );
+  return selectRows(db)
+    .all()
+    .map((row) => ({ id: row.copy.id, at: last.get(row.copy.id) ?? '', row }))
+    .filter((x) => x.at < cutoff && p.applies(toInput(x.row, currency)))
+    .sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : a.id - b.id))
+    .map((x) => x.id);
 }
 
 // Copies tried without a result, so an unpriceable copy is not retried every run.
@@ -96,10 +124,12 @@ export async function refreshDueValues(db: Db, http: HttpClient, limit = 30, now
   const summary = { checked: 0, recorded: 0, errors: 0 };
   for (const p of PRICING_PROVIDERS) {
     if (!p.isEnabled(settings)) continue;
-    const ids = dueCopies(db, p, cutoff, limit * 3).filter((id) => (attempted.get(`${p.id}:${id}`) ?? 0) < now - intervalMs);
+    const ids = dueCopies(db, p, cutoff, settings.currency ?? 'USD').filter(
+      (id) => (attempted.get(`${p.id}:${id}`) ?? 0) < now - intervalMs,
+    );
     for (const id of ids.slice(0, limit)) {
       attempted.set(`${p.id}:${id}`, now);
-      const results = (await refreshCopyValue(db, ctx, id)) ?? [];
+      const results = (await refreshCopyValue(db, ctx, id, p)) ?? [];
       summary.checked++;
       for (const r of results) {
         if (r.status === 'recorded') summary.recorded++;

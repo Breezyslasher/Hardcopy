@@ -95,6 +95,7 @@ Values are stored as an append-only history of price points (`source`,
 | Source | Applies to | Value |
 |---|---|---|
 | `discogs` | Editions with a Discogs release id (`externalIds.discogs_release`), when a Discogs token is set | Discogs price suggestion for the copy's media condition (sealed = mint, ungraded = near mint). Without Discogs seller settings, or with no suggestion, the lowest current marketplace listing, with `conditionBasis` null. |
+| `ebay` | Every type except music that has a Discogs release, when an eBay client ID and secret are set | Median asking price of current fixed-price eBay listings on the `ebayMarketplace` marketplace (Browse API). New listings for sealed copies (`conditionBasis` mint), used listings otherwise (`conditionBasis` null). Searches the edition's barcode first; if that finds nothing, searches title + format (+ edition name, + platform for games) in the type's eBay category and keeps only listings whose title contains every word of the work title, excluding lots and bundles; needs at least 3. These are asking prices, not sold prices. |
 - `GET /stats/summary` returns copy and work counts, total value and total paid
   per currency, and copies and value by media type.
 

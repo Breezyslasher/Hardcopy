@@ -67,7 +67,6 @@ export function ValueCard({ copy }: { copy: Copy }) {
       toast('Value saved');
     },
   });
-  const canAutoPrice = !!copy.edition.externalIds.discogs_release;
   const autoPrice = useMutation({
     mutationFn: () => unwrap(api.POST('/api/v1/copies/{id}/values/refresh', { params: { path: { id } } })),
     onSuccess: (r) => {
@@ -79,7 +78,7 @@ export function ValueCard({ copy }: { copy: Copy }) {
             ? `${sourceLabel(x.source)}: no price available`
             : `${sourceLabel(x.source)}: ${x.message ?? 'failed'}`,
       );
-      toast(msg.length ? msg.join(' · ') : 'No pricing source is set up for this item');
+      toast(msg.length ? msg.join(' · ') : 'No automatic price source is set up for this item. Add eBay or Discogs keys in Settings.');
     },
   });
   const del = useMutation({
@@ -105,11 +104,9 @@ export function ValueCard({ copy }: { copy: Copy }) {
         <h2 className="font-semibold">Value</h2>
         {!adding && (
           <div className="flex gap-1">
-            {canAutoPrice && (
-              <Button variant="ghost" disabled={autoPrice.isPending} onClick={() => autoPrice.mutate()}>
-                {autoPrice.isPending ? 'Refreshing…' : 'Refresh value'}
-              </Button>
-            )}
+            <Button variant="ghost" disabled={autoPrice.isPending} onClick={() => autoPrice.mutate()}>
+              {autoPrice.isPending ? 'Refreshing…' : 'Refresh value'}
+            </Button>
             <Button variant="ghost" onClick={() => setAdding(true)}>
               Add value
             </Button>

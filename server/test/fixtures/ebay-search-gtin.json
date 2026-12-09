@@ -1,0 +1,11 @@
+{
+  "href": "https://api.ebay.com/buy/browse/v1/item_summary/search?gtin=000000000017&limit=50",
+  "total": 3,
+  "limit": 50,
+  "offset": 0,
+  "itemSummaries": [
+    { "itemId": "v1|100000000001|0", "title": "Fake Movie (4K UHD Steelbook)", "price": { "value": "24.99", "currency": "USD" }, "condition": "Used" },
+    { "itemId": "v1|100000000002|0", "title": "Fake Movie 4K Steelbook Region Free", "price": { "value": "19.50", "currency": "USD" }, "condition": "Very Good" },
+    { "itemId": "v1|100000000003|0", "title": "Fake Movie 4K UHD", "price": { "value": "30.00", "currency": "USD" }, "condition": "Like New" }
+  ]
+}
