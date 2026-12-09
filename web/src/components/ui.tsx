@@ -93,8 +93,11 @@ export function Cover({
   fallback,
   alt,
   className,
+  type,
 }: {
   src?: string | null;
+  /** Media type: music covers are square, everything else is poster-shaped. */
+  type?: string;
   /** Tried when src is missing or fails to load, e.g. the TMDB poster behind a disc cover. */
   fallback?: string | null;
   alt: string;
@@ -103,9 +106,10 @@ export function Cover({
   const [step, setStep] = useState(0);
   const sources = [src, fallback].filter((u, i, a): u is string => !!u && a.indexOf(u) === i);
   const current = sources[step];
+  const shape = type === 'music' ? 'aspect-square' : 'aspect-[2/3]';
   if (!current) {
     return (
-      <div className={cx('flex aspect-[2/3] items-center justify-center rounded-md bg-neutral-800 p-2 text-center text-xs text-neutral-500', className)}>
+      <div className={cx('flex items-center justify-center rounded-md bg-neutral-800 p-2 text-center text-xs text-neutral-500', shape, className)}>
         {alt}
       </div>
     );
@@ -118,7 +122,7 @@ export function Cover({
       loading="lazy"
       referrerPolicy="no-referrer"
       onError={() => setStep((n) => n + 1)}
-      className={cx('aspect-[2/3] rounded-md bg-neutral-800 object-cover', className)}
+      className={cx('rounded-md bg-neutral-800 object-cover', shape, className)}
     />
   );
 }

@@ -167,7 +167,7 @@ export function ItemForm({ candidate, editionId, barcode, source, confidence, ex
       }}
     >
       <div className="flex gap-4">
-        <Cover src={work.coverUrl || ed.coverUrl} alt={work.title} className="w-24 shrink-0 sm:w-28" />
+        <Cover src={work.coverUrl || ed.coverUrl} alt={work.title} type={work.type} className="w-24 shrink-0 sm:w-28" />
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap gap-1">
             <Badge tone={source === 'local' ? 'good' : 'neutral'}>{sourceLabel(source)}</Badge>

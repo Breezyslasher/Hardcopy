@@ -274,7 +274,7 @@ export function CopyPage() {
     <div className="space-y-6">
       <div className="flex gap-4">
         <div className="w-32 shrink-0 space-y-2 sm:w-44">
-          <Cover src={e.coverUrl ?? w.coverUrl} fallback={w.coverUrl} alt={w.title} className="w-full" />
+          <Cover src={e.coverUrl ?? w.coverUrl} fallback={w.coverUrl} alt={w.title} type={w.type} className="w-full" />
           {!e.coverUrl && !w.coverUrl && e.barcode && (
             <Button variant="ghost" className="w-full" disabled={findCover.isPending} onClick={() => findCover.mutate(e.id)}>
               {findCover.isPending ? 'Searching…' : 'Find cover'}
