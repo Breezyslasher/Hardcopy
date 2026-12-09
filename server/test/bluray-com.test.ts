@@ -134,6 +134,23 @@ describe('blu-ray.com provider', () => {
     expect(calls.some((x) => x.url.includes('upcitemdb'))).toBe(false);
   });
 
+  it("sends the app's User-Agent and keeps unknown error details in the message", async () => {
+    let headers: Record<string, string> = {};
+    const fetch = async (url: string, init?: RequestInit) => {
+      if (url.includes('querygtin.php')) {
+        headers = init?.headers as Record<string, string>;
+        return new Response(JSON.stringify({ error: '8', detail: 'x' }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      return new Response('{"message":"nf"}', { status: 404 });
+    };
+    c = await makeClient({ fetch });
+    await c.req('PATCH', '/settings', { blurayComEnabled: true, blurayComSecret: SECRET });
+    const r = (await c.req('GET', '/barcode/085391163926?type=movie')).json();
+    expect(headers['User-Agent']).toBe('My Movies/2026.2.0 Android 14 (34)');
+    expect(headers.Accept).not.toContain('application/json');
+    expect(r.errors).toEqual([{ source: 'bluray_com', message: 'bluray_com: api error 8 {"detail":"x"}' }]);
+  });
+
   it('falls through to the UPC chain when the API errors', async () => {
     await start(
       [
