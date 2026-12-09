@@ -69,6 +69,15 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   app.decorate('http', new HttpClient(opts.db, opts.fetch, { rateLimits: opts.rateLimits, retryDelayMs: opts.retryDelayMs }));
   app.decorateRequest('user', null);
 
+  // Accept an empty body sent with `Content-Type: application/json` (common in
+  // HTTP clients for body-less POSTs such as logout); keep Fastify's safe parser otherwise.
+  const jsonParser = app.getDefaultJsonParser('error', 'error');
+  app.removeContentTypeParser('application/json');
+  app.addContentTypeParser('application/json', { parseAs: 'string' }, (request, body, done) => {
+    if (body === '') return done(null, undefined);
+    return jsonParser(request, typeof body === 'string' ? body : body.toString('utf8'), done);
+  });
+
   await app.register(fastifyCookie, { secret: opts.sessionSecret });
 
   await app.register(fastifySwagger, {

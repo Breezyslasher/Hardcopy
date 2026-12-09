@@ -1,6 +1,14 @@
 # syntax=docker/dockerfile:1
 
-# ---- build ----
+# ---- web ----
+FROM node:22-bookworm-slim AS web
+WORKDIR /app/web
+COPY web/package.json web/package-lock.json ./
+RUN npm ci
+COPY web/ ./
+RUN npm run build
+
+# ---- server ----
 FROM node:22-bookworm-slim AS build
 WORKDIR /app/server
 # Toolchain for better-sqlite3 when no prebuilt binary matches the platform.
@@ -21,6 +29,7 @@ COPY --from=build /app/server/node_modules ./node_modules
 COPY --from=build /app/server/dist ./dist
 COPY --from=build /app/server/drizzle ./drizzle
 COPY --from=build /app/server/package.json ./
+COPY --from=web /app/web/dist /app/web/dist
 RUN mkdir -p /data && chown node:node /data
 USER node
 VOLUME ["/data"]

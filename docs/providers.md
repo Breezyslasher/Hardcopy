@@ -17,9 +17,10 @@ backoff, and successful responses are cached in the database for 30 days.
 | IGDB | game | `igdbClientId` + `igdbClientSecret` (Twitch app) | Game details: developer, publisher, platforms |
 | UPCitemdb | any | `upcitemdbKey` (optional; free trial ~100/day without) | Barcode -> retail product name for the title parser |
 
+| Blu-ray.com (unofficial) | movie, tv | `blurayComEnabled` + your own username/password | Barcode -> exact disc edition. **Stubbed** until the app's calls are captured; see `server/src/providers/unofficial/bluray-com/README.md` |
+
 Not yet implemented: Hardcover, AniList / MangaDex, Comic Vine, PriceCharting
-(milestone 3), and the unofficial Blu-ray.com provider (milestone 1.5, waiting on
-the captured My Movies app calls).
+(milestone 3).
 
 ## Barcode resolution
 
@@ -33,6 +34,8 @@ the captured My Movies app calls).
      Open Library -> Google Books. Confidence 0.95.
    - Music: Discogs -> MusicBrainz. One result 0.9 / 0.85; several pressings
      sharing a barcode come back as a pick list at 0.7 / 0.65.
+   - Movie / TV: Blu-ray.com first when enabled (exact edition, 0.95 for a
+     single match; the work is enriched from TMDB), then as below.
    - Movie, TV, game, comic (no ISBN), other: UPC lookup -> title parser ->
      TMDB (movie/TV) or IGDB (game). Confidence 0.35-0.8 from title similarity,
      year and platform. Without a metadata key the parsed product name itself is

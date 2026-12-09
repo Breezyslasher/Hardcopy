@@ -7,10 +7,11 @@ Hardcopy separates the **work** (the movie, album, book...) from the **edition**
 (a specific release: format, barcode, region, "Steelbook", "1st pressing"...) and
 from the **copy** you physically own (condition, completeness, purchase details).
 
-> Status: early development. The API is in place: setup, auth, API tokens,
-> settings, works / editions / copies / collections, metadata lookup (TMDB,
-> Discogs, MusicBrainz, Open Library, Google Books, IGDB) and barcode resolution
-> with a confirm step. Values, import/export and the web UI are next. See
+> Status: early development. Working today: setup and login, a mobile-first web
+> app (installable PWA) with a camera barcode scanner, metadata lookup (TMDB,
+> Discogs, MusicBrainz, Open Library, Google Books, IGDB), barcode resolution
+> with a confirm step, library / item / shelf views, settings, API tokens and the
+> REST API. Values, import/export and the Blu-ray.com provider are next. See
 > `CLAUDE.md` for the roadmap and [`docs/providers.md`](docs/providers.md) for the
 > lookup chain.
 
@@ -35,6 +36,18 @@ docker compose up -d
 Open `http://<server>:8080`, create the admin account, and configure API keys in
 Settings. No `.env` file is needed. The full example with every optional
 environment override is in [`docker/docker-compose.yml`](docker/docker-compose.yml).
+
+### Scanning barcodes
+
+Browsers only allow **live camera** access on HTTPS (or `localhost`). On plain
+`http://<server>:8080` the Scan page still works with **Take photo** (your phone's
+camera app takes a picture and Hardcopy reads the barcode from it) or by typing
+the number. For live scanning, put Hardcopy behind an HTTPS reverse proxy (for
+example Nginx Proxy Manager, Caddy or Traefik on OpenMediaVault) and set
+`HARDCOPY_SECURE_COOKIES=true`.
+
+Picking the media type before scanning makes lookups faster and more accurate.
+On a phone, use the browser's "Add to Home screen" / "Install app" to get the PWA.
 
 ## API
 
@@ -72,9 +85,10 @@ npm test
 
 | Command | What it does |
 |---|---|
-| `npm run dev` | API with hot reload on port 8080 (data in `server/data`) |
+| `npm run dev` | API (port 8080) and web UI (port 5173, proxies `/api`) with hot reload |
 | `npm test` | All tests |
-| `npm run typecheck` | TypeScript check (also `npm run lint` for now) |
+| `npm run typecheck` | TypeScript check of server and web (also `npm run lint` for now) |
+| `npm run openapi` | Regenerate `docs/openapi.json` and the web client's API types after changing routes |
 | `npm run db:generate` | Generate a new migration from `server/src/db/schema.ts` |
 | `npm run db:migrate` | Apply migrations (also done automatically at startup) |
 | `docker build -f docker/Dockerfile -t hardcopy .` | Build the image |

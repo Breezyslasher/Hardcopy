@@ -200,10 +200,11 @@ Each pricing source is a provider module too: `getValue(edition, condition) -> P
 
 Run from the repo root (they delegate to `server/`; the web app will be added alongside):
 
-- `npm install` — installs root and server dependencies
-- `npm run dev` — run the API with hot reload (data in `server/data`)
+- `npm install` — installs root, server and web dependencies
+- `npm run dev` — API on :8080 and the Vite web UI on :5173 (proxies `/api`), both with hot reload
 - `npm test` — all tests (Vitest, in-memory SQLite)
-- `npm run lint` / `npm run typecheck` — TypeScript check (no linter configured yet)
+- `npm run lint` / `npm run typecheck` — TypeScript check of server and web (no linter configured yet)
+- `npm run openapi` — regenerate `docs/openapi.json` and `web/src/api/schema.d.ts` after changing routes (a test fails if they drift)
 - `npm run db:generate` — generate a migration after editing `server/src/db/schema.ts`
 - `npm run db:migrate` — apply migrations (also applied automatically at startup)
 - `docker build -f docker/Dockerfile -t hardcopy .`

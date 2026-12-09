@@ -37,6 +37,10 @@ export const SETTING_DEFS = {
   ebayClientId: def({ schema: z.string().min(1), default: null, secret: true, env: 'EBAY_CLIENT_ID', description: 'eBay developer client ID' }),
   ebayClientSecret: def({ schema: z.string().min(1), default: null, secret: true, env: 'EBAY_CLIENT_SECRET', description: 'eBay developer client secret' }),
   upcitemdbKey: def({ schema: z.string().min(1), default: null, secret: true, env: 'UPCITEMDB_KEY', description: 'UPCitemdb key (blank uses the free tier)' }),
+  blurayComEnabled: def({ schema: z.boolean(), default: false, env: 'BLURAY_COM_ENABLED', description: 'Unofficial — may break. Use Blu-ray.com for movie/TV barcode lookups, with your own account, at your own risk' }),
+  blurayComUsername: def({ schema: z.string().min(1), default: null, secret: true, env: 'BLURAY_COM_USERNAME', description: 'Blu-ray.com username or email (unofficial provider)' }),
+  blurayComPassword: def({ schema: z.string().min(1), default: null, secret: true, env: 'BLURAY_COM_PASSWORD', description: 'Blu-ray.com password (unofficial provider)' }),
+  blurayComMinIntervalSeconds: def({ schema: z.number().min(2).max(60), default: 2, env: 'BLURAY_COM_MIN_INTERVAL_SECONDS', description: 'Seconds between Blu-ray.com requests (2 minimum; can only be made slower)' }),
 } as const;
 
 export type SettingKey = keyof typeof SETTING_DEFS;
@@ -54,7 +58,8 @@ export function getAllSettings(db: Db, env: NodeJS.ProcessEnv = process.env): Se
     const d = SETTING_DEFS[key];
     const envValue = d.env ? env[d.env] : undefined;
     if (envValue !== undefined && envValue !== '') {
-      const raw = typeof d.default === 'number' ? Number(envValue) : envValue;
+      const raw =
+        typeof d.default === 'number' ? Number(envValue) : typeof d.default === 'boolean' ? envValue === 'true' : envValue;
       const parsed = d.schema.safeParse(raw);
       if (parsed.success) {
         out[key] = parsed.data;

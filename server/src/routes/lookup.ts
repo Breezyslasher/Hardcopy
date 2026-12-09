@@ -14,7 +14,8 @@ const ProviderInfo = z
     name: z.string(),
     mediaTypes: z.array(MediaType),
     enabled: z.boolean().describe('False when required credentials are not configured'),
-    unofficial: z.boolean(),
+    unofficial: z.boolean().describe('Unofficial providers are opt-in and may break'),
+    note: z.string().nullable(),
     capabilities: z.array(z.enum(['search', 'barcode', 'getById'])),
   })
   .meta({ id: 'MetadataProvider' });
@@ -43,6 +44,7 @@ export const lookupRoutes: FastifyPluginAsyncZod = async (app) => {
         mediaTypes: [...p.mediaTypes],
         enabled: p.isEnabled(settings),
         unofficial: !!p.unofficial,
+        note: p.note ?? null,
         capabilities: [
           ...(p.search ? (['search'] as const) : []),
           ...(p.lookupBarcode ? (['barcode'] as const) : []),

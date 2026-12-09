@@ -65,6 +65,8 @@ export interface MetadataProvider {
   mediaTypes: readonly MediaType[];
   /** Unofficial providers are opt-in and labeled "may break". */
   unofficial?: boolean;
+  /** Shown next to the provider in Settings. */
+  note?: string;
   isEnabled(settings: SettingValues): boolean;
   search?(ctx: ProviderContext, query: string, opts: SearchOptions): Promise<Candidate[]>;
   lookupBarcode?(ctx: ProviderContext, code: string, opts: SearchOptions): Promise<Candidate[]>;

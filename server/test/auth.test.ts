@@ -66,8 +66,27 @@ describe('sessions and tokens', () => {
     const me = await app.inject({ url: '/api/v1/auth/me', cookies });
     expect(me.json()).toMatchObject({ username: 'admin' });
 
-    await app.inject({ method: 'POST', url: '/api/v1/auth/logout', cookies });
+    // Body-less POST with a JSON content type, as browser/Android HTTP clients send it.
+    const out = await app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/logout',
+      cookies,
+      headers: { 'content-type': 'application/json' },
+    });
+    expect(out.statusCode).toBe(204);
     expect((await app.inject({ url: '/api/v1/auth/me', cookies })).statusCode).toBe(401);
+  });
+
+  it('still rejects malformed JSON bodies', async () => {
+    const c = await makeClient();
+    app = c.app;
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/login',
+      payload: '{"username":',
+      headers: { 'content-type': 'application/json' },
+    });
+    expect(res.statusCode).toBe(400);
   });
 
   it('rejects a tampered session cookie', async () => {

@@ -5,14 +5,17 @@
   "description": "Self-hosted catalog for physical media you own",
   "license": "MIT",
   "type": "module",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
-    "postinstall": "npm --prefix server install",
-    "dev": "npm --prefix server run dev",
-    "build": "npm --prefix server run build",
+    "postinstall": "npm --prefix server install && npm --prefix web install",
+    "dev": "node scripts/dev.mjs",
+    "build": "npm --prefix web run build && npm --prefix server run build",
     "test": "npm --prefix server test",
-    "typecheck": "npm --prefix server run typecheck",
-    "lint": "npm --prefix server run typecheck",
+    "typecheck": "npm --prefix server run typecheck && npm --prefix web run typecheck",
+    "lint": "npm run typecheck",
+    "openapi": "npm --prefix server run openapi && npm --prefix web run api:types",
     "db:generate": "npm --prefix server run db:generate",
     "db:migrate": "npm --prefix server run db:migrate"
   }

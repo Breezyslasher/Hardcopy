@@ -11,6 +11,7 @@ import { openlibrary } from '../providers/openlibrary.js';
 import { tmdb } from '../providers/tmdb.js';
 import { Candidate, type MetadataProvider, type ProviderContext } from '../providers/types.js';
 import { upcitemdbLookup, type UpcProduct } from '../providers/upcitemdb.js';
+import { blurayCom } from '../providers/unofficial/bluray-com/index.js';
 import { type BarcodeInfo, classify } from './codes.js';
 import { titleSimilarity } from './similarity.js';
 import { gameFormatForPlatform, type ParsedTitle, parseProductTitle } from './title-parser.js';
@@ -210,6 +211,33 @@ function editionFromParsed(parsed: ParsedTitle, type: MediaType, run: Run) {
   };
 }
 
+/**
+ * Unofficial Blu-ray.com step (movies / TV): exact disc edition. The work is
+ * enriched from TMDB when a close title match exists, since TMDB is the source
+ * for cast, plot and posters.
+ */
+async function blurayChain(run: Run, code: string) {
+  if (!run.enabled(blurayCom)) return;
+  const found = await run.try(blurayCom.id, () => blurayCom.lookupBarcode!(run.deps.ctx, code, {}), []);
+  if (!found.length) return;
+  const confidence = found.length === 1 ? 0.95 : 0.75;
+  for (const candidate of found.slice(0, 10)) {
+    let work = candidate.work;
+    if (run.enabled(tmdb)) {
+      const results = await run.try(
+        tmdb.id,
+        () => tmdb.search!(run.deps.ctx, work.title, { type: work.type, year: work.year ?? undefined, limit: 3 }),
+        [],
+      );
+      const best = results
+        .map((c) => ({ c, sim: titleSimilarity(work.title, c.work.title) + (c.work.year === work.year ? 0.1 : 0) }))
+        .sort((a, b) => b.sim - a.sim)[0];
+      if (best && best.sim >= 0.85) work = { ...best.c.work, coverUrl: best.c.work.coverUrl ?? work.coverUrl };
+    }
+    run.matches.push({ source: blurayCom.id, confidence, editionId: null, candidate: { ...candidate, work } });
+  }
+}
+
 /** Generic UPC lookup -> title parser -> TMDB / IGDB match. */
 async function upcChain(run: Run, code: string, hint: MediaType | undefined) {
   const lookup = run.deps.upcLookup ?? upcitemdbLookup;
@@ -308,7 +336,10 @@ export async function resolveBarcode(deps: ResolverDeps, code: string, opts: Res
       await isbnChain(run, info.isbn13!, type);
     } else if (type === 'music') {
       await musicChain(run, info.normalized);
-    } else if (type === 'movie' || type === 'tv' || type === 'game' || type === 'comic' || type === 'other') {
+    } else if (type === 'movie' || type === 'tv') {
+      await blurayChain(run, info.normalized);
+      if (!run.matches.length) await upcChain(run, info.normalized, type);
+    } else if (type === 'game' || type === 'comic' || type === 'other') {
       await upcChain(run, info.normalized, type);
     } else if (!type) {
       // Unknown type: music sources answer barcode queries directly, so try them first.

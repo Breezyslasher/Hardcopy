@@ -1,0 +1,196 @@
+import {
+  type ButtonHTMLAttributes,
+  type InputHTMLAttributes,
+  type ReactNode,
+  type SelectHTMLAttributes,
+  type TextareaHTMLAttributes,
+  cloneElement,
+  createContext,
+  isValidElement,
+  useCallback,
+  useContext,
+  useId,
+  useState,
+} from 'react';
+
+const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
+export { cx };
+
+type Variant = 'primary' | 'secondary' | 'danger' | 'ghost';
+const VARIANTS: Record<Variant, string> = {
+  primary: 'bg-accent text-neutral-950 hover:bg-accent-strong font-semibold',
+  secondary: 'bg-neutral-800 text-neutral-100 hover:bg-neutral-700',
+  danger: 'bg-red-900/70 text-red-100 hover:bg-red-800',
+  ghost: 'text-neutral-300 hover:bg-neutral-800',
+};
+
+export function Button({ variant = 'secondary', className, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant }) {
+  return (
+    <button
+      type="button"
+      {...props}
+      className={cx(
+        'inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm transition disabled:cursor-not-allowed disabled:opacity-50',
+        VARIANTS[variant],
+        className,
+      )}
+    />
+  );
+}
+
+const inputClass =
+  'w-full rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2 text-neutral-100 placeholder:text-neutral-500 focus:border-accent focus:outline-none';
+
+export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
+  return <input {...props} className={cx(inputClass, className)} />;
+}
+export function Textarea({ className, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  return <textarea {...props} className={cx(inputClass, className)} />;
+}
+export function Select({ className, ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
+  return <select {...props} className={cx(inputClass, 'pr-8', className)} />;
+}
+
+export function Field({ label, hint, children, className }: { label: string; hint?: ReactNode; children: ReactNode; className?: string }) {
+  const id = useId();
+  // The hint stays outside the <label> so it is not part of the input's accessible name.
+  const child = hint && isValidElement<{ 'aria-describedby'?: string }>(children) ? cloneElement(children, { 'aria-describedby': id }) : children;
+  return (
+    <div className={cx('space-y-1', className)}>
+      <label className="block space-y-1">
+        <span className="text-xs font-medium tracking-wide text-neutral-400 uppercase">{label}</span>
+        {child}
+      </label>
+      {hint && (
+        <span id={id} className="block text-xs text-neutral-500">
+          {hint}
+        </span>
+      )}
+    </div>
+  );
+}
+
+export function Card({ children, className }: { children: ReactNode; className?: string }) {
+  return <div className={cx('rounded-xl border border-neutral-800 bg-neutral-900/60 p-4', className)}>{children}</div>;
+}
+
+export function Spinner({ label }: { label?: string }) {
+  return (
+    <div className="flex items-center gap-3 text-neutral-400" role="status">
+      <span className="h-5 w-5 animate-spin rounded-full border-2 border-neutral-600 border-t-accent" />
+      {label && <span>{label}</span>}
+    </div>
+  );
+}
+
+export function ErrorText({ children }: { children: ReactNode }) {
+  if (!children) return null;
+  return <p className="rounded-lg bg-red-950/60 px-3 py-2 text-sm text-red-200" role="alert">{children}</p>;
+}
+
+export function Cover({ src, alt, className }: { src?: string | null; alt: string; className?: string }) {
+  const [failed, setFailed] = useState(false);
+  if (!src || failed) {
+    return (
+      <div className={cx('flex aspect-[2/3] items-center justify-center rounded-md bg-neutral-800 p-2 text-center text-xs text-neutral-500', className)}>
+        {alt}
+      </div>
+    );
+  }
+  return (
+    <img
+      src={src}
+      alt={alt}
+      loading="lazy"
+      referrerPolicy="no-referrer"
+      onError={() => setFailed(true)}
+      className={cx('aspect-[2/3] rounded-md bg-neutral-800 object-cover', className)}
+    />
+  );
+}
+
+/** Labelled group for controls that are not a single input (chip rows), so the label does not forward clicks. */
+export function FieldGroup({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
+  return (
+    <fieldset className={cx('space-y-1', className)}>
+      <legend className="mb-1 text-xs font-medium tracking-wide text-neutral-400 uppercase">{label}</legend>
+      {children}
+    </fieldset>
+  );
+}
+
+/** Single-select chip row. */
+export function Chips<T extends string>({
+  options,
+  value,
+  onChange,
+  allowNone = true,
+}: {
+  options: readonly (readonly [T, string])[];
+  value: T | null;
+  onChange: (v: T | null) => void;
+  allowNone?: boolean;
+}) {
+  return (
+    <div className="flex flex-wrap gap-2">
+      {options.map(([id, label]) => (
+        <button
+          key={id}
+          type="button"
+          aria-pressed={value === id}
+          onClick={() => onChange(value === id && allowNone ? null : id)}
+          className={cx(
+            'rounded-full border px-3 py-1 text-sm transition',
+            value === id ? 'border-accent bg-accent/15 text-accent' : 'border-neutral-700 text-neutral-300 hover:border-neutral-500',
+          )}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function Badge({ children, tone = 'neutral' }: { children: ReactNode; tone?: 'neutral' | 'accent' | 'warn' | 'good' }) {
+  const tones = {
+    neutral: 'bg-neutral-800 text-neutral-300',
+    accent: 'bg-accent/15 text-accent',
+    warn: 'bg-red-950 text-red-200',
+    good: 'bg-emerald-950 text-emerald-300',
+  };
+  return <span className={cx('inline-flex items-center rounded px-1.5 py-0.5 text-xs font-medium', tones[tone])}>{children}</span>;
+}
+
+// --- toasts ---
+const ToastCtx = createContext<(msg: string) => void>(() => {});
+export const useToast = () => useContext(ToastCtx);
+
+export function ToastProvider({ children }: { children: ReactNode }) {
+  const [msgs, setMsgs] = useState<{ id: number; text: string }[]>([]);
+  const push = useCallback((text: string) => {
+    const id = Date.now() + Math.random();
+    setMsgs((m) => [...m, { id, text }]);
+    setTimeout(() => setMsgs((m) => m.filter((x) => x.id !== id)), 3500);
+  }, []);
+  return (
+    <ToastCtx.Provider value={push}>
+      {children}
+      <div className="pointer-events-none fixed inset-x-0 bottom-20 z-50 flex flex-col items-center gap-2 px-4 md:bottom-6">
+        {msgs.map((m) => (
+          <div key={m.id} role="status" className="rounded-lg bg-neutral-100 px-4 py-2 text-sm font-medium text-neutral-900 shadow-lg">
+            {m.text}
+          </div>
+        ))}
+      </div>
+    </ToastCtx.Provider>
+  );
+}
+
+export function PageHeader({ title, actions }: { title: string; actions?: ReactNode }) {
+  return (
+    <div className="mb-4 flex items-center justify-between gap-3">
+      <h1 className="text-xl font-semibold">{title}</h1>
+      {actions && <div className="flex gap-2">{actions}</div>}
+    </div>
+  );
+}

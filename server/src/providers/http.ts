@@ -25,6 +25,8 @@ export interface RequestOptions {
   cacheTtl?: number;
   /** Extra text that distinguishes cache entries (e.g. a POST body). Never put secrets here. */
   cacheKey?: string;
+  /** Slows this provider down further than its default rate limit (never speeds it up). */
+  minIntervalMs?: number;
 }
 
 const DAY = 24 * 60 * 60;
@@ -40,6 +42,8 @@ export const RATE_LIMITS: Record<string, number> = {
   igdb: 260,
   twitch: 1000,
   upcitemdb: 2000,
+  // Unofficial provider: hard floor of one request per 2 seconds.
+  bluray_com: 2000,
 };
 
 /**
@@ -56,8 +60,8 @@ export class HttpClient {
     private opts: { timeoutMs?: number; rateLimits?: Record<string, number>; retryDelayMs?: number } = {},
   ) {}
 
-  private async throttle(provider: string): Promise<void> {
-    const interval = (this.opts.rateLimits ?? RATE_LIMITS)[provider] ?? 200;
+  private async throttle(provider: string, minIntervalMs = 0): Promise<void> {
+    const interval = Math.max((this.opts.rateLimits ?? RATE_LIMITS)[provider] ?? 200, minIntervalMs);
     const prev = this.queues.get(provider) ?? Promise.resolve();
     const next = prev.then(async () => {
       const wait = (this.last.get(provider) ?? 0) + interval - Date.now();
@@ -90,7 +94,7 @@ export class HttpClient {
         const wait = retryAfter > 0 && retryAfter <= 10 ? retryAfter * 1000 : base * 2 ** (attempt - 1);
         await new Promise((r) => setTimeout(r, base === 0 ? 0 : wait));
       }
-      await this.throttle(provider);
+      await this.throttle(provider, options.minIntervalMs);
       try {
         res = await this.fetchImpl(url, {
           method: options.method ?? 'GET',

@@ -18,7 +18,9 @@ services:
     #   All optional. Values set here override the Settings page and are read-only there.
     #   PORT: "8080"                         # port inside the container
     #   LOG_LEVEL: "info"                    # trace | debug | info | warn | error
-    #   HARDCOPY_SECURE_COOKIES: "true"      # set when served over HTTPS (reverse proxy)
+    #   HARDCOPY_SECURE_COOKIES: "true"      # set when served over HTTPS (reverse proxy).
+    #                                        # Live camera scanning needs HTTPS; on plain HTTP
+    #                                        # use "Take photo" or type the barcode.
     #   HARDCOPY_CURRENCY: "USD"
     #   HARDCOPY_LANGUAGE: "en-US"
     #   HARDCOPY_EBAY_MARKETPLACE: "EBAY_US"
@@ -32,3 +34,8 @@ services:
     #   EBAY_CLIENT_ID: ""
     #   EBAY_CLIENT_SECRET: ""
     #   UPCITEMDB_KEY: ""
+    #   Unofficial (may break, against the site's terms, your own account):
+    #   BLURAY_COM_ENABLED: "false"
+    #   BLURAY_COM_USERNAME: ""
+    #   BLURAY_COM_PASSWORD: ""
+    #   BLURAY_COM_MIN_INTERVAL_SECONDS: "2" # minimum 2
