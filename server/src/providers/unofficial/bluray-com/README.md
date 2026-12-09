@@ -17,16 +17,16 @@ provider is disabled until the key is entered in Settings (`blurayComSecret`).
 With no key, or on any error, movie scans fall through to UPC lookup -> title
 parser -> TMDB.
 
-Last verified: 2026-12-09. Endpoints, signing and field names were read from
-app 2026.2.0 by static analysis, then checked with a handful of live requests:
-signed `quicksearch.php` and `products/get.php` work without a session;
-`querygtin.php` answers error 8 for every barcode without one, so barcode
-lookups need the user's own login; `userauth.php` accepts the signed POST
-(a made-up account gets error 4, "incorrect username or password"). A
-successful login and a signed-in barcode lookup have not been seen from here
-yet (that needs a real account). Live responses send numbers as strings
-(`"ultrahd":"1"`), use `categoryid` rather than `ctid` in search and detail,
-and wrap the product detail in `item`; the mapper accepts all of these.
+Last verified: 2026-12-09, against the live API. Signed `quicksearch.php`,
+`products/get.php` and `querygtin.php` all work without a session. The barcode
+lookup must send the code as a 14-digit GTIN, as the app does (`jp0.b()` pads
+it); a 12- or 13-digit `gtin` gets error 8. `userauth.php` accepts the signed
+POST (a made-up account gets error 4) and a real account's login was seen
+working from a user's server. A made-up session gets HTTP 403 with error 5.
+Live responses send numbers as strings (`"ultrahd":"1"`), use `categoryid`
+rather than `ctid`, wrap product detail in `item`, and barcode results can lack
+`url` and the format flags (the title carries a "4K" / "3D" suffix instead);
+the mapper handles all of these.
 
 ## Capturing the app's traffic (done by the maintainer, locally)
 
@@ -51,7 +51,7 @@ unless marked otherwise. Responses are JSON.
 
 | Purpose | Method + path | Parameters | Auth |
 |---|---|---|---|
-| Barcode lookup | `GET /api/querygtin.php` | `gtin` (the barcode), `imgsz=1`, optional `othermedia=1` | **Session required** (error 8 without) |
+| Barcode lookup | `GET /api/querygtin.php` | `gtin` (the barcode **padded to 14 digits**: `00` + UPC-A, `0` + EAN-13), `imgsz=1`, `othermedia=1` (the scanner always sends it) | Session if signed in (not required) |
 | Product detail | `GET /api/products/get.php` | `productid`, `categoryid`, optional `gpid`, `imgsz=1` | Session if signed in |
 | Search | `GET /api/quicksearch.php` | `keyword`, `section`, `country` (`ALL` if not set) | Session if signed in |
 | Login | `POST /api2/userauth.php` | `u` (username), `eph` (see below); the app also sends push IDs (`gcmregid` / `fcmregid`), which Hardcopy would not send | Returns `session` and `userid` |
@@ -122,17 +122,18 @@ is in `sign.ts`; `sign.test.ts` checks it against a throwaway key.
 
 ### Login
 
-Barcode lookups (`querygtin.php`) need a session; without one the API answers
-error 8. Search and product detail work without one. Hardcopy logs in with the
-user's own `blurayComUsername` / `blurayComPassword` the way the app does:
+Optional: none of the endpoints Hardcopy uses need a session. When the user
+sets `blurayComUsername` / `blurayComPassword`, Hardcopy logs in the way the app
+does and sends the session along, as the app would:
 
 - `POST /api2/userauth.php`, form-encoded body (the signed canonical query),
   with `u` = username and `eph` = Base64 (no wrapping) of
   `SHA-256-hex(au + at) + MD5-hex(password)`, signed like every other call
   (`eph` is part of the `rs` signature). The password itself is never sent.
 - The response carries `session` and `userid`. Hardcopy keeps the session in
-  memory only (never logged or stored), sends it as `session` on lookups, and
-  logs in again once on error 5 / 6 / 7. Error 4 is a wrong username or password.
+  memory only (never logged or stored), and logs in again once on error 5 / 6 / 7
+  (a rejected session arrives as HTTP 403 with error 5). Error 4 is a wrong
+  username or password.
 - Hardcopy does not send the app's push-notification IDs (`gcmregid` /
   `fcmregid`).
 

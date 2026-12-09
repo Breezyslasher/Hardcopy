@@ -18,7 +18,7 @@ backoff, and successful responses are cached in the database for 30 days.
 | Metron | comic | `metronToken` (free account, API token) | Single-issue barcode (UPC + 5-digit add-on) -> exact issue, variant cover and printing; search. 20 requests/minute |
 | UPCitemdb | any | `upcitemdbKey` (optional; free trial ~100/day without) | Barcode -> retail product name for the title parser |
 
-| Blu-ray.com (unofficial) | movie, tv | `blurayComEnabled` + `blurayComSecret` (app signing key) + your own `blurayComUsername` / `blurayComPassword` (barcode lookups need a signed-in session) | Barcode -> exact disc edition; see `server/src/providers/unofficial/bluray-com/README.md` |
+| Blu-ray.com (unofficial) | movie, tv | `blurayComEnabled` + `blurayComSecret` (app signing key); your own `blurayComUsername` / `blurayComPassword` optional | Barcode -> exact disc edition; see `server/src/providers/unofficial/bluray-com/README.md` |
 
 Not yet implemented: Hardcover, AniList / MangaDex, Comic Vine, PriceCharting
 (milestone 3).
