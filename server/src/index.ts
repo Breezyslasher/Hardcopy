@@ -2,6 +2,7 @@ import path from 'node:path';
 import { buildApp } from './app.js';
 import { loadConfig, loadOrCreateSecret } from './config.js';
 import { openDb, runMigrations } from './db/index.js';
+import { startPriceRefresh } from './pricing/index.js';
 
 const config = loadConfig();
 const db = openDb(path.join(config.dataDir, 'hardcopy.db'));
@@ -14,8 +15,11 @@ const app = await buildApp({
   logger: { level: config.logLevel },
 });
 
+const stopPriceRefresh = startPriceRefresh(db, app.http, app.log);
+
 const shutdown = async (signal: string) => {
   app.log.info(`${signal} received, shutting down`);
+  stopPriceRefresh();
   await app.close();
   db.$client.close();
   process.exit(0);

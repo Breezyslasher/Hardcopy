@@ -3,9 +3,10 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { copies, editions, pricePoints, works } from '../db/schema.js';
 import { Condition } from '../domain/media.js';
-import { getSetting } from '../domain/settings.js';
+import { getAllSettings, getSetting } from '../domain/settings.js';
 import { currentValues, PricePoint, toPricePoint } from '../domain/values.js';
 import { requireUser } from '../lib/auth.js';
+import { refreshCopyValue } from '../pricing/index.js';
 import { conflict, notFound } from '../lib/errors.js';
 import { CurrencyCode, ErrorResponse, IdParam } from '../lib/schemas.js';
 
@@ -26,6 +27,22 @@ const ValueHistory = z
     history: z.array(PricePoint).describe('Newest first; includes edition-level values'),
   })
   .meta({ id: 'ValueHistory' });
+
+const ValueRefresh = z
+  .object({
+    results: z
+      .array(
+        z.object({
+          source: z.string().describe('Pricing source, e.g. "discogs"'),
+          status: z.enum(['recorded', 'no_data', 'error']),
+          message: z.string().optional().describe('What the value is based on, or the error'),
+        }),
+      )
+      .describe('One entry per pricing source that applies to this copy; empty when none does'),
+    current: PricePoint.nullable(),
+    history: z.array(PricePoint),
+  })
+  .meta({ id: 'ValueRefresh' });
 
 function toTimestamp(input?: string): string {
   if (!input) return new Date().toISOString();
@@ -157,6 +174,26 @@ export const valueRoutes: FastifyPluginAsyncZod = async (app) => {
       const ed = db.select().from(editions).where(eq(editions.id, request.params.id)).get();
       if (!ed) throw notFound('Edition');
       return reply.code(201).send(insert({ editionId: ed.id }, request.body));
+    },
+  );
+
+  app.post(
+    '/copies/:id/values/refresh',
+    {
+      schema: {
+        tags: ['values'],
+        summary: 'Fetch current values from automatic pricing sources now',
+        description:
+          'Asks each enabled pricing source that can price this copy (e.g. Discogs, for editions with a Discogs release id) ' +
+          'and appends what it returns to the value history. The value is for the copy\'s media condition; sealed copies are valued as mint.',
+        params: IdParam,
+        response: { 200: ValueRefresh, 404: ErrorResponse },
+      },
+    },
+    async (request) => {
+      const results = await refreshCopyValue(db, { settings: getAllSettings(db), http: app.http }, request.params.id);
+      if (!results) throw notFound('Copy');
+      return { results: results.map(({ pricePoint: _p, ...r }) => r), ...copyHistory(request.params.id) };
     },
   );
 

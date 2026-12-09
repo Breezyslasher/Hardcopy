@@ -67,6 +67,21 @@ export function ValueCard({ copy }: { copy: Copy }) {
       toast('Value saved');
     },
   });
+  const canAutoPrice = !!copy.edition.externalIds.discogs_release;
+  const autoPrice = useMutation({
+    mutationFn: () => unwrap(api.POST('/api/v1/copies/{id}/values/refresh', { params: { path: { id } } })),
+    onSuccess: (r) => {
+      refresh();
+      const msg = r.results.map((x) =>
+        x.status === 'recorded'
+          ? `${sourceLabel(x.source)}: value updated (${x.message})`
+          : x.status === 'no_data'
+            ? `${sourceLabel(x.source)}: no price available`
+            : `${sourceLabel(x.source)}: ${x.message ?? 'failed'}`,
+      );
+      toast(msg.length ? msg.join(' · ') : 'No pricing source is set up for this item');
+    },
+  });
   const del = useMutation({
     mutationFn: (pid: number) => unwrap(api.DELETE('/api/v1/values/{id}', { params: { path: { id: pid } } })),
     onSuccess: refresh,
@@ -89,9 +104,16 @@ export function ValueCard({ copy }: { copy: Copy }) {
       <div className="mb-2 flex items-center justify-between">
         <h2 className="font-semibold">Value</h2>
         {!adding && (
-          <Button variant="ghost" onClick={() => setAdding(true)}>
-            Add value
-          </Button>
+          <div className="flex gap-1">
+            {canAutoPrice && (
+              <Button variant="ghost" disabled={autoPrice.isPending} onClick={() => autoPrice.mutate()}>
+                {autoPrice.isPending ? 'Refreshing…' : 'Refresh value'}
+              </Button>
+            )}
+            <Button variant="ghost" onClick={() => setAdding(true)}>
+              Add value
+            </Button>
+          </div>
         )}
       </div>
 
@@ -179,7 +201,7 @@ export function ValueCard({ copy }: { copy: Copy }) {
           </ul>
         </>
       ) : null}
-      <ErrorText>{del.error ? errorMessage(del.error) : null}</ErrorText>
+      <ErrorText>{del.error ? errorMessage(del.error) : autoPrice.error ? errorMessage(autoPrice.error) : null}</ErrorText>
     </Card>
   );
 }
