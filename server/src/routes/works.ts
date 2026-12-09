@@ -4,7 +4,12 @@ import { z } from 'zod';
 import { editions, works } from '../db/schema.js';
 import { convertPrintEdition, isPrintType, MediaType } from '../domain/media.js';
 import { requireUser } from '../lib/auth.js';
-import { conflict, notFound } from '../lib/errors.js';
+import { badRequest, conflict, notFound } from '../lib/errors.js';
+import { resolveBarcode } from '../barcode/resolver.js';
+import type { Db } from '../db/index.js';
+import { findWorkByExternalIds, volumeOf } from '../domain/volumes.js';
+import { getAllSettings } from '../domain/settings.js';
+import type { Candidate } from '../providers/types.js';
 import {
   csv,
   ErrorResponse,
@@ -156,6 +161,81 @@ export const workRoutes: FastifyPluginAsyncZod = async (app) => {
         return tx.update(works).set({ ...request.body, updatedAt: now }).where(eq(works.id, id)).returning().get()!;
       });
       return toWork(row);
+    },
+  );
+
+  app.post(
+    '/works/:id/split-volumes',
+    {
+      schema: {
+        tags: ['works'],
+        summary: 'Move editions of other volumes to titles of their own',
+        description:
+          'For a book, manga or comic title holding several editions: looks each edition barcode up in the remote ' +
+          'sources and moves editions whose title names a different volume to the title for that volume (an existing ' +
+          'one with the same external id and volume, or a new one). Repairs volumes filed together because a source ' +
+          'gives a whole series one work id. Copies, values and barcode matches move with their editions.',
+        params: IdParam,
+        response: {
+          200: z.object({
+            work: Work,
+            moved: z.array(z.object({ editionId: z.number().int(), workId: z.number().int(), title: z.string() })),
+          }),
+          400: ErrorResponse,
+          404: ErrorResponse,
+        },
+      },
+    },
+    async (request) => {
+      const { id } = request.params;
+      const work = db.select().from(works).where(eq(works.id, id)).get();
+      if (!work) throw notFound('Work');
+      if (!isPrintType(work.type)) throw badRequest('Only books, manga and comics have volumes to split');
+      const deps = { db, ctx: { settings: getAllSettings(db), http: app.http }, log: (msg: string) => request.log.warn(msg) };
+
+      // What each edition's barcode says it is.
+      const found: { edition: typeof editions.$inferSelect; title: string; candidate: Candidate }[] = [];
+      for (const e of db.select().from(editions).where(eq(editions.workId, id)).all()) {
+        if (!e.barcode) continue;
+        const res = await resolveBarcode(deps, e.barcode, { type: work.type as MediaType, remoteOnly: true });
+        const candidate = res.matches[0]?.candidate;
+        if (candidate?.work.title) found.push({ edition: e, title: candidate.work.title, candidate });
+      }
+
+      const now = new Date().toISOString();
+      const moved: { editionId: number; workId: number; title: string }[] = [];
+      const result = db.transaction((tx) => {
+        let current = work;
+        // When no edition is the volume the title names (e.g. it was renamed), the title takes the first edition's.
+        if (found.length && !found.some((f) => volumeOf(f.title) === volumeOf(current.title))) {
+          const first = found[0]!;
+          current = tx.update(works).set({ title: first.title, updatedAt: now }).where(eq(works.id, id)).returning().get()!;
+        }
+        for (const f of found) {
+          if (volumeOf(f.title) === volumeOf(current.title)) continue;
+          const ids = { ...(work.externalIds as Record<string, string>), ...(f.candidate.work.externalIds ?? {}) };
+          const target =
+            findWorkByExternalIds(tx as unknown as Db, work.type, ids, f.title) ??
+            tx
+              .insert(works)
+              .values({
+                type: work.type,
+                title: f.title,
+                year: f.candidate.work.year ?? work.year,
+                creators: f.candidate.work.creators?.length ? f.candidate.work.creators : work.creators,
+                coverUrl: f.candidate.edition?.coverUrl ?? f.candidate.work.coverUrl ?? null,
+                externalIds: ids,
+              })
+              .returning()
+              .get();
+          if (target.id === id) continue;
+          const cover = f.edition.coverUrl ?? f.candidate.edition?.coverUrl ?? f.candidate.work.coverUrl ?? null;
+          tx.update(editions).set({ workId: target.id, coverUrl: cover, updatedAt: now }).where(eq(editions.id, f.edition.id)).run();
+          moved.push({ editionId: f.edition.id, workId: target.id, title: target.title });
+        }
+        return current;
+      });
+      return { work: toWork(result), moved };
     },
   );
 

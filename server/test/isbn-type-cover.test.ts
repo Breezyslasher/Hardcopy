@@ -150,3 +150,57 @@ describe('finding a missing cover', () => {
     expect((await c.req('POST', '/editions/9999/cover/find')).statusCode).toBe(404);
   });
 });
+
+describe('splitting volumes filed under one title', () => {
+  const V = { '1': '9780000000019', '2': '9780000000026', '3': '9780000000033' } as const;
+  const ol = (vol: string, isbn: string): Route => ({
+    match: ['openlibrary.org/api/books', isbn],
+    body: {
+      [`ISBN:${isbn}`]: {
+        details: { key: `/books/OL90000${vol}M`, works: [{ key: '/works/OL900001W' }], title: 'Test Manga', subtitle: `Vol. ${vol}`, covers: [] },
+      },
+    },
+  });
+
+  it('moves each volume to its own title and keeps the one the title names', async () => {
+    const fake = fakeFetch(Object.entries(V).map(([v, isbn]) => ol(v, isbn)));
+    calls = fake.calls;
+    c = await makeClient({ fetch: fake.fetch });
+    const w = (await c.req('POST', '/works', { type: 'manga', title: 'Test Manga: Vol. 2', externalIds: { openlibrary_work: 'OL900001W' } })).json();
+    const ed: Record<string, { id: number }> = {};
+    for (const [v, isbn] of Object.entries(V)) {
+      ed[v] = (await c.req('POST', '/editions', { workId: w.id, format: 'tankobon', barcode: isbn })).json();
+      await c.req('POST', '/copies', { editionId: ed[v]!.id });
+    }
+
+    const res = await c.req('POST', `/works/${w.id}/split-volumes`);
+    expect(res.statusCode, res.body).toBe(200);
+    const body = res.json();
+    expect(body.work.title).toBe('Test Manga: Vol. 2');
+    expect(body.moved.map((m: { title: string }) => m.title).sort()).toEqual(['Test Manga: Vol. 1', 'Test Manga: Vol. 3']);
+
+    const titleOf = async (editionId: number) =>
+      (await c.req('GET', `/copies?editionId=${editionId}`)).json().items[0].work.title;
+    expect(await titleOf(ed['1']!.id)).toBe('Test Manga: Vol. 1');
+    expect(await titleOf(ed['2']!.id)).toBe('Test Manga: Vol. 2');
+    expect(await titleOf(ed['3']!.id)).toBe('Test Manga: Vol. 3');
+
+    // Running it again changes nothing.
+    expect((await c.req('POST', `/works/${w.id}/split-volumes`)).json().moved).toEqual([]);
+  });
+
+  it('renames a title no edition matches, and refuses other types', async () => {
+    const fake = fakeFetch([ol('1', V['1']), ol('3', V['3'])]);
+    calls = fake.calls;
+    c = await makeClient({ fetch: fake.fetch });
+    const w = (await c.req('POST', '/works', { type: 'manga', title: 'Test Manga, Vol. 2' })).json();
+    for (const isbn of [V['1'], V['3']]) await c.req('POST', '/editions', { workId: w.id, format: 'tankobon', barcode: isbn });
+    const body = (await c.req('POST', `/works/${w.id}/split-volumes`)).json();
+    expect(body.work.title).toBe('Test Manga: Vol. 1');
+    expect(body.moved).toHaveLength(1);
+    expect(body.moved[0].title).toBe('Test Manga: Vol. 3');
+
+    const movie = (await c.req('POST', '/works', { type: 'movie', title: 'Test Movie' })).json();
+    expect((await c.req('POST', `/works/${movie.id}/split-volumes`)).statusCode).toBe(400);
+  });
+});

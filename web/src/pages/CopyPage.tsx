@@ -259,6 +259,26 @@ export function CopyPage() {
     onError: (err) => toast(errorMessage(err)),
   });
 
+  const workId = q.data?.work.id;
+  const workEditions = useQuery({
+    queryKey: ['editions', 'byWork', workId],
+    queryFn: () => unwrap(api.GET('/api/v1/editions', { params: { query: { workId: workId!, pageSize: 1 } } })),
+    enabled: workId !== undefined,
+  });
+  const splitVolumes = useMutation({
+    mutationFn: (id: number) => unwrap(api.POST('/api/v1/works/{id}/split-volumes', { params: { path: { id } } })),
+    onSuccess: (r) => {
+      void qc.invalidateQueries({ queryKey: ['copies'] });
+      void qc.invalidateQueries({ queryKey: ['editions'] });
+      toast(
+        r.moved.length
+          ? `Moved ${r.moved.length} edition${r.moved.length > 1 ? 's' : ''}: ${r.moved.map((m) => m.title).join(', ')}`
+          : 'Every edition here is the same volume. Nothing to split.',
+      );
+    },
+    onError: (err) => toast(errorMessage(err)),
+  });
+
   if (q.isPending) return <Spinner />;
   if (q.isError) return <ErrorText>{errorMessage(q.error)}</ErrorText>;
   const c = q.data;
@@ -313,6 +333,13 @@ export function CopyPage() {
           <p className="text-neutral-400">{[w.year, w.creators.slice(0, 3).join(', ')].filter(Boolean).join(' · ')}</p>
           {e.editionName && <p className="text-neutral-200">{e.editionName}</p>}
           {overview && <p className="line-clamp-4 text-sm text-neutral-400">{overview}</p>}
+          {['book', 'manga', 'comic'].includes(w.type) && (workEditions.data?.total ?? 0) > 1 && (
+            <div>
+              <Button disabled={splitVolumes.isPending} onClick={() => splitVolumes.mutate(w.id)}>
+                {splitVolumes.isPending ? 'Checking volumes…' : `Split volumes (${workEditions.data!.total} editions share this title)`}
+              </Button>
+            </div>
+          )}
           {blurayUrl && (
             <a
               href={blurayUrl}
