@@ -234,6 +234,18 @@ describe('UPC fallback chain', () => {
     expect(saved.edition).toMatchObject({ region: 'PAL', details: { platform: 'Nintendo Switch' } });
   });
 
+  it('drops a format from the product name that does not fit the chosen type', async () => {
+    const body = { code: 'OK', total: 1, offset: 0, items: [{ ean: '0000000000031', upc: '000000000031', title: 'Test Album (CD)', images: [] }] };
+    await start([{ match: ['upcitemdb.com'], body }]);
+    const r = await resolve('000000000031', 'tv');
+    expect(r.matches[0].candidate.work.type).toBe('tv');
+    expect(r.matches[0].candidate.edition.format ?? null).toBeNull();
+    // The user picks a fitting format in the form before saving.
+    const m = r.matches[0];
+    const saved = await save(r.barcode, { ...m, candidate: { ...m.candidate, edition: { ...m.candidate.edition, format: 'dvd' } } }, {});
+    expect(saved.work.type).toBe('tv');
+  });
+
   it('without a metadata key, offers the parsed product name at low confidence', async () => {
     await start([{ match: ['upcitemdb.com'], fixture: 'upcitemdb-movie.json' }]);
     const r = await resolve('000000000031', 'movie');
