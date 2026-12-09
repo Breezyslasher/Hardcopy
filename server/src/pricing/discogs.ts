@@ -41,7 +41,7 @@ export const discogsPricing: PricingProvider = {
   id: 'discogs',
   name: 'Discogs',
   isEnabled: (s) => !!s.discogsToken,
-  externalIdKey: 'discogs_release',
+  applies: (input) => !!input.externalIds.discogs_release,
 
   async getValue(ctx, input): Promise<PriceQuote | null> {
     const id = encodeURIComponent(input.externalIds.discogs_release ?? '');

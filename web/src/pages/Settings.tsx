@@ -105,7 +105,7 @@ const KEY_GROUPS: { title: string; keys: [string, string][]; help?: ReactNode }[
   { title: 'IGDB (games)', keys: [['igdbClientId', 'Twitch client ID'], ['igdbClientSecret', 'Twitch client secret']], help: 'dev.twitch.tv → Your Console → Applications' },
   { title: 'Google Books (optional)', keys: [['googleBooksApiKey', 'API key']] },
   { title: 'UPCitemdb (optional)', keys: [['upcitemdbKey', 'API key']], help: 'Without a key the free trial (about 100 lookups/day) is used.' },
-  { title: 'eBay (prices, coming soon)', keys: [['ebayClientId', 'Client ID'], ['ebayClientSecret', 'Client secret']] },
+  { title: 'eBay (prices)', keys: [['ebayClientId', 'Client ID (App ID)'], ['ebayClientSecret', 'Client secret (Cert ID)']], help: 'Free keys: developer.ebay.com → Application Keysets → Production. Values movies, TV, books, comics, manga, games and music without a Discogs release from the median of current listings (barcode first, then title + format).' },
   { title: 'PriceCharting (optional)', keys: [['pricechartingToken', 'API token']] },
 ];
 

@@ -81,6 +81,7 @@ export const SOURCE_LABELS: Record<string, string> = {
   upcitemdb: 'UPC lookup',
   bluray_com: 'Blu-ray.com',
   manual: 'Manual',
+  ebay: 'eBay',
 };
 export const sourceLabel = (s: string) => SOURCE_LABELS[s] ?? s;
 

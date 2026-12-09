@@ -42,6 +42,7 @@ export const RATE_LIMITS: Record<string, number> = {
   igdb: 260,
   twitch: 1000,
   upcitemdb: 2000,
+  ebay: 500,
   // Unofficial provider: hard floor of one request per 2 seconds.
   bluray_com: 2000,
 };
