@@ -26,7 +26,7 @@ function MatchRow({ m, onPick }: { m: BarcodeMatch; onPick: () => void }) {
   const details = (e.details ?? {}) as Record<string, unknown>;
   return (
     <button type="button" onClick={onPick} className="flex w-full gap-3 rounded-xl border border-neutral-800 bg-neutral-900/60 p-3 text-left hover:border-neutral-600">
-      <Cover src={c.work.coverUrl ?? e.coverUrl} alt={c.work.title} className="w-14 shrink-0" />
+      <Cover src={c.work.coverUrl ?? e.coverUrl} alt={c.work.title} type={c.work.type} className="w-14 shrink-0" />
       <div className="min-w-0 flex-1 space-y-0.5">
         <div className="flex flex-wrap items-center gap-1">
           <Badge tone={m.source === 'local' ? 'good' : 'neutral'}>{sourceLabel(m.source)}</Badge>

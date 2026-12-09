@@ -26,18 +26,30 @@ const AddBody = z
   .refine((b) => b.editionId || b.workId || b.work, { message: 'Give editionId, workId or work' })
   .refine((b) => b.editionId || b.edition, { message: 'Give editionId or edition' });
 
-/** Finds a work of the same type sharing any external ID. */
-function findWorkByExternalIds(db: Db, type: string, ids: Record<string, string>) {
+/** Volume number in a title ("Vol. 2", "Volume 3", "Book 1", "#4"), or null. */
+export function volumeOf(title: string): string | null {
+  const m = /(?:\bvol(?:ume)?\.?|\bbook|\bpart|#)\s*(\d+)\b/i.exec(title);
+  return m ? String(Number(m[1])) : null;
+}
+
+/**
+ * Finds a work of the same type sharing any external ID. Some sources (Open
+ * Library) group every volume of a series under one work id, so a work whose
+ * title names a different volume is not a match.
+ */
+function findWorkByExternalIds(db: Db, type: string, ids: Record<string, string>, title: string) {
   const pairs = Object.entries(ids);
   if (!pairs.length) return undefined;
   const any = pairs.map(
     ([k, v]) => sql`EXISTS (SELECT 1 FROM json_each(${works.externalIds}) WHERE key = ${k} AND value = ${v})`,
   );
+  const vol = volumeOf(title);
   return db
     .select()
     .from(works)
     .where(and(eq(works.type, type), or(...any)))
-    .get();
+    .all()
+    .find((w) => volumeOf(w.title) === vol);
 }
 
 /**
@@ -113,7 +125,7 @@ export const catalogRoutes: FastifyPluginAsyncZod = async (app) => {
             if (!work) throw notFound('Work');
           } else {
             const w = body.work!;
-            work = findWorkByExternalIds(tx, w.type, w.externalIds ?? {});
+            work = findWorkByExternalIds(tx, w.type, w.externalIds ?? {}, w.title);
             if (!work) {
               work = tx.insert(works).values(w).returning().get();
               createdWork = true;

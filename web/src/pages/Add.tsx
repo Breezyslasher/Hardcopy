@@ -96,7 +96,7 @@ export function AddPage() {
               onClick={() => details.mutate(c)}
               className="flex w-full gap-3 rounded-xl border border-neutral-800 bg-neutral-900/60 p-3 text-left hover:border-neutral-600"
             >
-              <Cover src={c.work.coverUrl ?? c.edition?.coverUrl} alt={c.work.title} className="w-12 shrink-0" />
+              <Cover src={c.work.coverUrl ?? c.edition?.coverUrl} alt={c.work.title} type={c.work.type} className="w-12 shrink-0" />
               <div className="min-w-0 flex-1">
                 <div className="truncate font-medium">{c.work.title}</div>
                 <div className="truncate text-sm text-neutral-400">
