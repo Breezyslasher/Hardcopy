@@ -72,7 +72,19 @@ export function LibraryPage() {
   });
   const items = query.data?.pages.flatMap((p) => p.items) ?? [];
   const total = query.data?.pages[0]?.total;
-  const formats = type ? (enums.data?.formats[type] ?? null) : null;
+  // With a type chosen, its formats; otherwise every format, grouped by type
+  // (each format listed once, under the first type that uses it).
+  const formatGroups = (() => {
+    const all = enums.data?.formats as Record<string, string[]> | undefined;
+    if (!all) return [];
+    if (type) return [{ label: null as string | null, formats: all[type] ?? [] }];
+    const seen = new Set<string>();
+    return MEDIA_TYPES.map((m) => {
+      const fs = (all[m.id] ?? []).filter((f) => !seen.has(f));
+      fs.forEach((f) => seen.add(f));
+      return { label: m.label as string | null, formats: fs };
+    }).filter((g) => g.formats.length);
+  })();
 
   return (
     <div className="space-y-4">
@@ -100,13 +112,25 @@ export function LibraryPage() {
             </option>
           ))}
         </Select>
-        <Select value={format ?? ''} onChange={(e) => setParam('format', e.target.value || undefined)} disabled={!formats} aria-label="Format">
+        <Select value={format ?? ''} onChange={(e) => setParam('format', e.target.value || undefined)} aria-label="Format">
           <option value="">All formats</option>
-          {formats?.map((f) => (
-            <option key={f} value={f}>
-              {formatLabel(f)}
-            </option>
-          ))}
+          {formatGroups.map((g) =>
+            g.label ? (
+              <optgroup key={g.label} label={g.label}>
+                {g.formats.map((f) => (
+                  <option key={f} value={f}>
+                    {formatLabel(f)}
+                  </option>
+                ))}
+              </optgroup>
+            ) : (
+              g.formats.map((f) => (
+                <option key={f} value={f}>
+                  {formatLabel(f)}
+                </option>
+              ))
+            ),
+          )}
         </Select>
         <Select value={collectionId ?? ''} onChange={(e) => setParam('collection', e.target.value || undefined)} aria-label="Shelf">
           <option value="">All shelves</option>

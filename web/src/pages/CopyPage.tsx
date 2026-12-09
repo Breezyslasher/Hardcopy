@@ -176,6 +176,7 @@ export function CopyPage() {
   const tracks = Array.isArray(d.tracks) ? (d.tracks as { position: string; title: string; duration?: string }[]) : [];
   const flags = [d.steelbook && 'Steelbook', d.slipcover && 'Slipcover', d.digibook && 'Digibook', d.completeSeries && 'Complete series'].filter(Boolean) as string[];
   const shelfNames = c.collectionIds.map((cid) => collections.data?.items.find((x) => x.id === cid)?.name).filter(Boolean);
+  const blurayUrl = e.externalIds.bluray_com_url;
   const linkDefs: [string, string | undefined][] = [
     [
       'Blu-ray.com',
@@ -200,7 +201,7 @@ export function CopyPage() {
   return (
     <div className="space-y-6">
       <div className="flex gap-4">
-        <Cover src={e.coverUrl ?? w.coverUrl} alt={w.title} className="w-32 shrink-0 sm:w-44" />
+        <Cover src={e.coverUrl ?? w.coverUrl} fallback={w.coverUrl} alt={w.title} className="w-32 shrink-0 sm:w-44" />
         <div className="min-w-0 space-y-2">
           <div className="flex flex-wrap gap-1">
             <Badge>{typeLabel(w.type)}</Badge>
@@ -213,6 +214,17 @@ export function CopyPage() {
           <p className="text-neutral-400">{[w.year, w.creators.slice(0, 3).join(', ')].filter(Boolean).join(' · ')}</p>
           {e.editionName && <p className="text-neutral-200">{e.editionName}</p>}
           {overview && <p className="line-clamp-4 text-sm text-neutral-400">{overview}</p>}
+          {blurayUrl && (
+            <a
+              href={blurayUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 rounded-lg border border-neutral-700 px-3 py-1.5 text-sm font-medium hover:border-neutral-500"
+            >
+              View on Blu-ray.com
+              <span aria-hidden>↗</span>
+            </a>
+          )}
         </div>
       </div>
 
