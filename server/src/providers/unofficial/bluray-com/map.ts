@@ -59,6 +59,16 @@ function regionLabel(raw: Num | undefined): string | null {
   return parts.length === 3 ? 'A/B/C' : parts.join('/');
 }
 
+/**
+ * The API returns a small thumbnail (`…/covers/<id>_medium.jpg`, about 156x186). The same
+ * folder has the full front of the case as `<id>_front.jpg` (about 400x480), which is what
+ * a shelf of cases should show.
+ */
+export function frontCover(url: string | undefined | null): string | null {
+  if (!url) return null;
+  return url.replace(/(\/covers\/\d+)_(?:small|medium|large)\.jpg$/, '$1_front.jpg');
+}
+
 const steelbookLike = (text: string) => /steel\s*book/i.test(text);
 const digibookLike = (text: string) => /digi\s*book|digipack|digipak/i.test(text);
 
@@ -88,7 +98,7 @@ function baseRelease(item: BlurayItem, upc: string | null): BlurayRelease {
     releaseDate,
     discCount: discs && discs > 0 ? discs : null,
     upc,
-    coverUrl: item.coverurl0 || null,
+    coverUrl: frontCover(item.coverurl0),
     retailerExclusive: (num(item.retailerexclusiveid) ?? 0) > 0 ? 'Retailer exclusive' : null,
     isTv: flag(item.tv) || flag(item.tvseries),
   };

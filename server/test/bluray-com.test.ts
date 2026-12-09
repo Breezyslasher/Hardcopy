@@ -231,6 +231,17 @@ describe('blu-ray.com provider', () => {
     const r = (await c.req('GET', '/barcode/085391163926?type=movie')).json();
     expect(r.errors).toEqual([]);
     expect(r.status).toBe('confident');
+    // The match saves as-is (its details carry the release country).
+    const m = r.matches[0];
+    const saved = await c.req('POST', '/catalog/add', {
+      work: m.candidate.work,
+      edition: m.candidate.edition,
+      barcode: r.barcode,
+      source: m.source,
+      copy: { completeness: 'complete' },
+    });
+    expect(saved.statusCode, saved.body).toBe(201);
+    expect(saved.json().edition.details).toEqual({ country: 'US' });
     expect(r.matches[0].candidate).toMatchObject({
       work: { title: 'Test Movie', year: 2013 },
       edition: { format: '4k_uhd', barcode: '085391163926', publisher: 'Fake Studios', externalIds: { bluray_com: '9110/7' } },

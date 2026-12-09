@@ -3,7 +3,7 @@ import { type ReactNode, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { api, type Copy, errorMessage, unwrap } from '../api/client';
 import { type CopyState, FullCopyFields, copyBody } from '../components/CopyFields';
-import { Badge, Button, Card, Cover, ErrorText, Field, Input, Select, Spinner, useToast } from '../components/ui';
+import { Badge, Button, Card, EditionCover, ErrorText, Field, Input, Select, Spinner, useToast } from '../components/ui';
 import { completenessLabel, conditionLabel, formatLabel, money, typeLabel } from '../lib/labels';
 import { useCollections } from '../lib/collections';
 import { ValueCard } from '../components/ValueCard';
@@ -315,10 +315,11 @@ export function CopyPage() {
     <div className="space-y-6">
       <div className="flex gap-4">
         <div className="w-32 shrink-0 space-y-2 sm:w-44">
-          <Cover src={e.coverUrl ?? w.coverUrl} fallback={w.coverUrl} alt={w.title} type={w.type} className="w-full" />
-          {!e.coverUrl && !w.coverUrl && e.barcode && (
+          <EditionCover editionCover={e.coverUrl} workCover={w.coverUrl} format={e.format} alt={w.title} type={w.type} className="w-full" />
+          {/* Movies and TV can swap a film poster for the real case art of this edition. */}
+          {!e.coverUrl && (!w.coverUrl || w.type === 'movie' || w.type === 'tv') && e.barcode && (
             <Button variant="ghost" className="w-full" disabled={findCover.isPending} onClick={() => findCover.mutate(e.id)}>
-              {findCover.isPending ? 'Searching…' : 'Find cover'}
+              {findCover.isPending ? 'Searching…' : w.type === 'movie' || w.type === 'tv' ? 'Find case art' : 'Find cover'}
             </Button>
           )}
         </div>

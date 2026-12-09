@@ -1341,7 +1341,7 @@ export interface paths {
         put?: never;
         /**
          * Find a missing cover by the edition's barcode
-         * @description Looks the edition barcode up in the remote metadata sources (skipping the local barcode cache) and stores the first cover found on the edition, and on the work when it has none. Returns the edition and whether a cover was found.
+         * @description Looks the edition barcode up in the remote metadata sources (skipping the local barcode cache) and stores the first edition cover found (for movies and TV, the case art) on the edition, and on the work when it has none. A work-level image such as a film poster is only used when the work has no cover. Returns the edition and whether a cover was found.
          */
         post: {
             parameters: {
