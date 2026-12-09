@@ -30,6 +30,20 @@ const VIDEO_FORMATS: [RegExp, string][] = [
   [/\bumd\b/i, 'umd'],
 ];
 
+/**
+ * Collected comic editions, as comic shops abbreviate them ("Sc" softcover, "TP" / "TPB",
+ * "HC"). Only looked for when no disc or record format is named.
+ */
+const COMIC_FORMATS: [RegExp, string][] = [
+  [/\bomnibus\b/i, 'omnibus'],
+  [/\bhc\b/i, 'hardcover'],
+  [/\b(tpb|tp|sc|graphic\s*novel)\b/i, 'trade_paperback'],
+];
+
+// Retail noise that is never part of a title: "20% Off", "Dixon Van Fleet 1st Printing".
+const RETAIL_NOISE = /\b\d{1,2}\s*%\s*off\b/gi;
+const PRINTING = /\b(\d{1,2})(?:st|nd|rd|th)\s*print(?:ing)?\b/i;
+
 const MUSIC_FORMATS: [RegExp, string][] = [
   [/\b7["”]|\b7[\s-]?inch\b/i, 'vinyl_7'],
   [/\b10["”]|\b10[\s-]?inch\b/i, 'vinyl_10'],
@@ -101,7 +115,7 @@ function detect<T>(table: [RegExp, T][], s: string): T[] {
 }
 
 export function parseProductTitle(raw: string): ParsedTitle {
-  const s = raw.replace(/\s+/g, ' ').trim();
+  const s = raw.replace(RETAIL_NOISE, ' ').replace(/\s+/g, ' ').trim();
 
   let formats = detect(VIDEO_FORMATS, s);
   // "4K UHD + Blu-ray" mentions both; "4K Blu-ray" is just 4K.
@@ -111,7 +125,10 @@ export function parseProductTitle(raw: string): ParsedTitle {
   const musicFormats = formats.length ? [] : detect(MUSIC_FORMATS, s);
   const platformHit = PLATFORMS.find(([, re]) => re.test(s));
   const platform = platformHit?.[0] ?? null;
+  const comicFormats = formats.length || musicFormats.length || platformHit ? [] : detect(COMIC_FORMATS, s);
   const markers = [...new Set(detect(MARKERS, s))];
+  const printing = s.match(PRINTING);
+  if (printing && !formats.length) markers.push(`${ordinal(Number(printing[1]))} Printing`);
 
   const seasons = new Set<number>();
   for (const m of s.matchAll(/\bseasons?\s*(\d{1,2})(?:\s*(?:-|–|to|&|and)\s*(\d{1,2}))?/gi)) {
@@ -144,6 +161,8 @@ export function parseProductTitle(raw: string): ParsedTitle {
   const year = yearMatch ? Number(yearMatch[1]) : null;
 
   for (const [re] of [...VIDEO_FORMATS, ...MUSIC_FORMATS, ...MARKERS]) title = title.replace(new RegExp(re.source, 'gi'), ' ');
+  if (comicFormats.length) for (const [re] of COMIC_FORMATS) title = title.replace(new RegExp(re.source, 'gi'), ' ');
+  title = title.replace(new RegExp(PRINTING.source, 'gi'), ' ');
   if (platformHit) title = title.replace(new RegExp(platformHit[1].source, 'gi'), ' ');
   title = title
     .replace(/\bseasons?\s*\d+(\s*(-|–|to|&|and)\s*\d+)?/gi, ' ')
@@ -165,18 +184,24 @@ export function parseProductTitle(raw: string): ParsedTitle {
   else if (musicFormats.length) type = 'music';
   else if (seasons.size || completeSeries || /\btv\s*series\b/i.test(s)) type = 'tv';
   else if (formats.length) type = 'movie';
+  else if (comicFormats.length) type = 'comic';
 
   return {
     title,
     year,
-    format: formats[0] ?? musicFormats[0] ?? null,
-    formats: formats.length ? formats : musicFormats,
+    format: formats[0] ?? musicFormats[0] ?? comicFormats[0] ?? null,
+    formats: formats.length ? formats : musicFormats.length ? musicFormats : comicFormats,
     markers,
     seasons: [...seasons].sort((a, b) => a - b),
     completeSeries,
     platform,
     type,
   };
+}
+
+function ordinal(n: number): string {
+  const s = n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th';
+  return `${n}${s}`;
 }
 
 /** Physical format for a game platform. */

@@ -155,8 +155,15 @@ export function Scanner({ onDetected }: { onDetected: (code: string) => void }) 
     let stream: MediaStream | null = null;
     let stopLoop: (() => void) | null = null;
 
+    // An 8-digit EAN is rare on retail media, and a partly seen UPC or ISBN can decode as one
+    // by accident. It is only accepted after three reads in a row agree; any other read resets it.
+    let short = { code: '', reads: 0 };
     const found = (code: string) => {
       if (stopped || code.length < 8) return;
+      if (code.length === 8) {
+        short = short.code === code ? { code, reads: short.reads + 1 } : { code, reads: 1 };
+        if (short.reads < 3) return;
+      }
       stopped = true;
       navigator.vibrate?.(60);
       cb.current(code);
