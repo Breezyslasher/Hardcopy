@@ -185,6 +185,8 @@ export function EditionCover({
   /** Off for tiny thumbnails, where the label would not be readable. */
   band?: boolean;
 }) {
+  // Concert films and music video discs come in disc cases, so they are shaped like movies, not albums.
+  if (type === 'music' && (format === 'dvd' || format === 'bluray')) type = 'movie';
   const caseBand = isVideo(type) && band && !editionCover && workCover && format ? CASE_BANDS[format] : undefined;
   if (!caseBand) {
     const cover = <Cover src={editionCover ?? workCover} fallback={workCover} alt={alt} type={type} className={isVideo(type) ? 'w-full' : className} />;

@@ -40,7 +40,7 @@ export function CopyList({ copies }: { copies: Copy[] }) {
       {copies.map((c) => (
         <li key={c.id}>
           <Link to={`/copies/${c.id}`} className="flex items-center gap-3 p-3 hover:bg-neutral-900">
-            <EditionCover editionCover={c.edition.coverUrl} workCover={c.work.coverUrl} alt="" type={c.work.type} band={false} className="w-10 shrink-0" />
+            <EditionCover editionCover={c.edition.coverUrl} workCover={c.work.coverUrl} format={c.edition.format} alt="" type={c.work.type} band={false} className="w-10 shrink-0" />
             <div className="min-w-0 flex-1">
               <div className="truncate font-medium">
                 {c.work.title} {c.work.year && <span className="text-neutral-500">({c.work.year})</span>}
