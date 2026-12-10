@@ -25,6 +25,7 @@ export const COVER_HOSTS = [
   'images.scrydex.com', // Pokémon TCG API images
   'images.ygoprodeck.com',
   'raw.githubusercontent.com', // AmiiboAPI images
+  'dt.gameye.app', // GameEye (unofficial provider)
 ];
 
 const MAX_BYTES = 10 * 1024 * 1024;
@@ -36,6 +37,15 @@ const TYPES: Record<string, string> = {
   'image/avif': 'avif',
 };
 const EXT_TYPES = Object.fromEntries(Object.entries(TYPES).map(([t, e]) => [e, t]));
+
+/** Image type from the file's first bytes, for hosts that label images as octet-stream (GameEye). */
+export function sniffImage(b: Buffer): string | null {
+  if (b.length >= 12 && b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP') return 'image/webp';
+  if (b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'image/jpeg';
+  if (b.length >= 8 && b.toString('latin1', 1, 4) === 'PNG') return 'image/png';
+  if (b.length >= 6 && b.toString('latin1', 0, 4) === 'GIF8') return 'image/gif';
+  return null;
+}
 
 export function isCoverHost(url: URL): boolean {
   if (url.protocol !== 'https:' && url.protocol !== 'http:') return false;
@@ -75,11 +85,14 @@ export const coverRoutes: FastifyPluginAsyncZod = async (app) => {
         continue;
       }
       if (res.status !== 200) return null;
-      const type = (res.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase();
-      const ext = TYPES[type];
-      if (!ext || Number(res.headers.get('content-length') ?? 0) > MAX_BYTES) return null;
+      let type = (res.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase();
+      const generic = type === 'application/octet-stream' || type === 'binary/octet-stream';
+      if ((!TYPES[type] && !generic) || Number(res.headers.get('content-length') ?? 0) > MAX_BYTES) return null;
       const body = Buffer.from(await res.arrayBuffer());
       if (body.length === 0 || body.length > MAX_BYTES) return null;
+      if (generic) type = sniffImage(body) ?? '';
+      const ext = TYPES[type];
+      if (!ext) return null;
       mkdirSync(dir, { recursive: true });
       const file = path.join(dir, `${key}.${ext}`);
       const tmp = `${file}.${process.pid}.tmp`;
