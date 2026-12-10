@@ -136,24 +136,31 @@ export function parseProductTitle(raw: string): ParsedTitle {
     const b = m[2] ? Number(m[2]) : a;
     for (let i = Math.min(a, b); i <= Math.max(a, b) && i - a < 40; i++) seasons.add(i);
   }
-  for (const m of s.matchAll(/\b(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth)\s*season\b/gi)) {
+  for (const m of s.matchAll(/\b(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth)(?:\s+(?:and|&)\s+final)?\s*season\b/gi)) {
     const words = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'];
     seasons.add(words.indexOf(m[1]!.toLowerCase()) + 1);
   }
+  // Some shows number their seasons as books ("Avatar: ... The Complete Book 1 Collection").
+  for (const m of s.matchAll(/\bcomplete\s+book\s*(\d{1,2})\b/gi)) seasons.add(Number(m[1]));
   const completeSeries = /\bcomplete\s*(series|collection)\b/i.test(s);
 
   // Title: text before the first bracket, cut at a separator when the rest is package info.
+  // Cut from the last separator back while what follows is package info, so a name with its
+  // own colon keeps it: "Show: The Subtitle - The Complete Book 1 Collection".
   let title = s.split(/\s*[[(]/)[0] ?? s;
-  const sep = title.match(/\s*:\s+|\s+[-–|]\s+/);
-  if (sep && sep.index !== undefined) {
+  for (;;) {
+    const seps = [...title.matchAll(/\s*:\s+|\s+[-–|]\s+/g)];
+    const sep = seps[seps.length - 1];
+    if (!sep || sep.index === undefined || sep.index === 0) break;
     const rest = title.slice(sep.index + sep[0].length);
     const restIsPackaging =
       detect(VIDEO_FORMATS, rest).length > 0 ||
       detect(MUSIC_FORMATS, rest).length > 0 ||
       PLATFORMS.some(([, re]) => re.test(rest)) ||
-      /\bseasons?\b|\bcomplete\b/i.test(rest) ||
+      /\bseasons?\b|\bcomplete\b|\bmini-?series\b|\bfinal\s+season\b/i.test(rest) ||
       detect(MARKERS, rest).length > 0;
-    if (restIsPackaging) title = title.slice(0, sep.index);
+    if (!restIsPackaging) break;
+    title = title.slice(0, sep.index);
   }
   // A year is taken from brackets, or from the text after the title ("Blade Runner 2049" keeps its number).
   const yearMatch =
@@ -166,7 +173,9 @@ export function parseProductTitle(raw: string): ParsedTitle {
   if (platformHit) title = title.replace(new RegExp(platformHit[1].source, 'gi'), ' ');
   title = title
     .replace(/\bseasons?\s*\d+(\s*(-|–|to|&|and)\s*\d+)?/gi, ' ')
-    .replace(/\b(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth)\s*season\b/gi, ' ')
+    .replace(/\b(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth)(?:\s+(?:and|&)\s+final)?\s*season\b/gi, ' ')
+    .replace(/\b(the\s+)?final\s+season\b/gi, ' ')
+    .replace(/\b(the\s+)?complete\s+book\s*\d{1,2}(\s+collection)?\b/gi, ' ')
     .replace(/\bthe\s*complete\b\s*$/i, ' ')
     .replace(/\s+/g, ' ')
     .replace(/^[\s\-–:,|/]+|[\s\-–:,|/]+$/g, '')
@@ -182,7 +191,7 @@ export function parseProductTitle(raw: string): ParsedTitle {
   if (platform) type = 'game';
   // A CD or record is music even when the name mentions a series ("... TV Series Soundtrack CD").
   else if (musicFormats.length) type = 'music';
-  else if (seasons.size || completeSeries || /\btv\s*series\b/i.test(s)) type = 'tv';
+  else if (seasons.size || completeSeries || /\btv\s*series\b|\bfinal\s+season\b|\bmini-?series\b/i.test(s)) type = 'tv';
   else if (formats.length) type = 'movie';
   else if (comicFormats.length) type = 'comic';
 

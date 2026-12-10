@@ -125,8 +125,13 @@ function baseRelease(item: BlurayItem, upc: string | null): BlurayRelease {
     upc,
     coverUrl: frontCover(item.coverurl0),
     retailerExclusive: (num(item.retailerexclusiveid) ?? 0) > 0 ? 'Retailer exclusive' : null,
-    // Barcode results have no TV flag, but a season set's year is a range ("2009-2010").
-    isTv: flag(item.tv) || flag(item.tvseries) || /\b\d{4}\s*-\s*(\d{4})?\s*$/.test(item.year ?? ''),
+    // Barcode results have no TV flag, but a season set's year is a range ("2009-2010"). So is
+    // a movie set's ("The Terminator / Terminator: Genisys", "The Skywalker Saga"): one that
+    // names several films, or calls itself a saga or trilogy, stays a movie.
+    isTv:
+      flag(item.tv) ||
+      flag(item.tvseries) ||
+      (/\b\d{4}\s*-\s*(\d{4})?\s*$/.test(item.year ?? '') && !MOVIE_SET.test(item.title ?? '')),
   };
 }
 
@@ -151,6 +156,10 @@ export function mapProductDetail(product: BlurayProduct): BlurayRelease {
   }
   return r;
 }
+
+/** Titles of multi-film sets: "A / B", sagas, trilogies, "Double Feature", "4-Movie Collection". */
+const MOVIE_SET =
+  /\s\/\s|\bsaga\b|\b(tri|quadri|penta|hexa|septa|octa)logy\b|\b(double|triple)\s+feature\b|\b(\d+|two|three|four|five|six|seven|eight|nine)[\s-]*(movie|film)s?\b|\b(movie|film)\s+(collection|set)\b|\bgift\s+set\b/i;
 
 /** Edition data comes from Blu-ray.com; the work is later enriched from TMDB when possible. */
 export function toCandidate(r: BlurayRelease): Candidate {

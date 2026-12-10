@@ -310,18 +310,33 @@ async function blurayChain(run: Run, code: string) {
     const confidence = found.length === 1 ? 0.95 : original === pick ? 0.9 : 0.75;
     const candidate = asTvWhenSeason(original);
     let work = candidate.work;
+    let edition = candidate.edition;
     if (run.enabled(tmdb)) {
-      const results = await run.try(
-        tmdb.id,
-        () => tmdb.search!(run.deps.ctx, work.title, { type: work.type, year: work.year ?? undefined, limit: 3 }),
-        [],
-      );
-      const best = results
-        .map((c) => ({ c, sim: titleSimilarity(work.title, c.work.title) + (c.work.year === work.year ? 0.1 : 0) }))
-        .sort((a, b) => b.sim - a.sim)[0];
-      if (best && best.sim >= 0.85) work = { ...best.c.work, coverUrl: best.c.work.coverUrl ?? work.coverUrl };
+      const bestOf = async (type: MediaType) => {
+        const results = await run.try(
+          tmdb.id,
+          () => tmdb.search!(run.deps.ctx, work.title, { type, year: work.year ?? undefined, limit: 3 }),
+          [],
+        );
+        const best = results
+          .map((c) => ({ c, sim: titleSimilarity(work.title, c.work.title) + (c.work.year === work.year ? 0.1 : 0) }))
+          .sort((a, b) => b.sim - a.sim)[0];
+        return best && best.sim >= 0.85 ? best.c : null;
+      };
+      let match = await bestOf(work.type);
+      // Blu-ray.com has no TV flag, and a miniseries ("Band of Brothers") has a single year
+      // and no season in its title: a movie TMDB does not know is checked as a show.
+      if (!match && work.type === 'movie') {
+        match = await bestOf('tv');
+        if (match && edition) {
+          const details = { ...(edition.details ?? {}) };
+          delete details.digibook;
+          edition = { ...edition, details };
+        }
+      }
+      if (match) work = { ...match.work, coverUrl: match.work.coverUrl ?? work.coverUrl };
     }
-    run.matches.push({ source: blurayCom.id, confidence, editionId: null, candidate: { ...candidate, work } });
+    run.matches.push({ source: blurayCom.id, confidence, editionId: null, candidate: { ...candidate, work, edition } });
   }
 }
 
