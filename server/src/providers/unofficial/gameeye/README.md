@@ -85,6 +85,18 @@ Each GameEye item is one release, so the work is keyed by the normalized title
 (`externalIds.gameeye_title`): every release of a title shares one work. With
 IGDB set up the resolver takes a game's work from IGDB when the title matches.
 
+## GameEye collection imports
+
+A GameEye export names each item by the database's own title and platform, so the
+importer (Settings > Import) finds every row in the local copy: games, systems,
+controllers, accessories and toys. An exact title + platform match is tried first,
+then the title's search key with the same bracketed edition; the row's country
+picks between regional releases. A match gives the edition its front cover,
+barcode (so a later scan finds the copy), catalog number, release date and ids
+(`gameeye_id`, `pricecharting`, `thegamesdb`; `gameeye` stays the export row key).
+Importing the same file again adds no copies but fills in what earlier imports
+are missing, never overwriting a value.
+
 ## Tests
 
 `server/test/gameeye-provider.test.ts` builds a tiny fake database with the same

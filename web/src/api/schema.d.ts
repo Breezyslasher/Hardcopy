@@ -2970,7 +2970,7 @@ export interface paths {
         put?: never;
         /**
          * Import a GameEye collection export
-         * @description Starts a background import and returns the job; poll GET /import/jobs/{id} for progress. Each row becomes a copy (with its ownership as completeness, price paid, notes, tags and the date it was added in GameEye) and gets one value from the export, source `gameeye`. Rows with the same title and platform share an edition. With IGDB set up, each game is matched there once for cover, year and IGDB id. Running it again with the same file adds nothing twice.
+         * @description Starts a background import and returns the job; poll GET /import/jobs/{id} for progress. Each row becomes a copy (with its ownership as completeness, price paid, notes, tags and the date it was added in GameEye) and gets one value from the export, source `gameeye`. Rows with the same title and platform share an edition. With the unofficial GameEye provider downloaded, every row (games, systems, controllers, accessories, toys) is found in its database for cover, barcode, catalog number and release date. With IGDB set up, each game is matched there once for cover, year and IGDB id. Running it again with the same file adds nothing twice, but fills in covers and barcodes missing from items imported before.
          */
         post: {
             parameters: {
@@ -3508,6 +3508,8 @@ export interface components {
             alreadyImported: number;
             /** @description Games will be matched on IGDB for covers and years */
             igdb: boolean;
+            /** @description Items will be matched in the downloaded GameEye database for covers, barcodes and release dates */
+            gameeye: boolean;
         };
         ImportJobInput: {
             id: string;
@@ -3522,7 +3524,11 @@ export interface components {
             createdCopies: number;
             /** @description Games matched on IGDB */
             matched: number;
-            /** @description Games saved with the export details only */
+            /** @description Items found in the downloaded GameEye database */
+            matchedGameEye: number;
+            /** @description Items imported before that got a missing cover, barcode, catalog number or release date */
+            updated: number;
+            /** @description Items saved with the export details only (no GameEye or IGDB match) */
             unmatched: string[];
             failed: {
                 title: string;
@@ -3919,6 +3925,8 @@ export interface components {
             alreadyImported: number;
             /** @description Games will be matched on IGDB for covers and years */
             igdb: boolean;
+            /** @description Items will be matched in the downloaded GameEye database for covers, barcodes and release dates */
+            gameeye: boolean;
         };
         ImportJob: {
             id: string;
@@ -3933,7 +3941,11 @@ export interface components {
             createdCopies: number;
             /** @description Games matched on IGDB */
             matched: number;
-            /** @description Games saved with the export details only */
+            /** @description Items found in the downloaded GameEye database */
+            matchedGameEye: number;
+            /** @description Items imported before that got a missing cover, barcode, catalog number or release date */
+            updated: number;
+            /** @description Items saved with the export details only (no GameEye or IGDB match) */
             unmatched: string[];
             failed: {
                 title: string;

@@ -113,11 +113,21 @@ function ImportSection({ currency }: { currency: string }) {
               Skipped {p.skipped.length}: {[...new Set(p.skipped.map((x) => x.reason))].join(', ').toLowerCase()}.
             </p>
           )}
-          {p.alreadyImported > 0 && <p className="text-neutral-400">{p.alreadyImported} were imported before and are left as they are.</p>}
+          {p.alreadyImported > 0 && (
+            <p className="text-neutral-400">
+              {p.alreadyImported} were imported before: no copies are added twice
+              {p.gameeye ? ', but missing covers and barcodes are filled in from GameEye' : ''}.
+            </p>
+          )}
           <p className="text-neutral-400">
+            {p.gameeye
+              ? 'Every item (games, systems, accessories, toys) will be matched in the GameEye database for its cover, barcode and release date.'
+              : 'Download the GameEye database under Unofficial providers first to get covers and barcodes for every item, including consoles, accessories and toys.'}{' '}
             {p.igdb
-              ? 'Games will be matched on IGDB for covers and release years. This takes about a second per game.'
-              : 'IGDB is not set up, so games come in without covers. Add your IGDB keys under Metadata sources first to get covers.'}
+              ? 'Games are also matched on IGDB for summaries and genres; this takes about a second per game.'
+              : p.gameeye
+                ? ''
+                : 'Or add IGDB keys under Metadata sources for game covers.'}
           </p>
           {items.length > 0 && (
             <>
@@ -163,11 +173,15 @@ function ImportSection({ currency }: { currency: string }) {
               ? `Importing… ${job.data.done} of ${job.data.total}`
               : job.data.status === 'failed'
                 ? `Import stopped: ${job.data.error}`
-                : `Done. Added ${job.data.createdCopies} item${job.data.createdCopies === 1 ? '' : 's'}${job.data.matched ? `, ${job.data.matched} games matched on IGDB` : ''}.`}
+                : `Done. Added ${job.data.createdCopies} item${job.data.createdCopies === 1 ? '' : 's'}${
+                    job.data.matchedGameEye ? `, ${job.data.matchedGameEye} found in GameEye` : ''
+                  }${job.data.matched ? `, ${job.data.matched} games matched on IGDB` : ''}${
+                    job.data.updated ? `. Filled in covers and barcodes for ${job.data.updated} items imported before` : ''
+                  }.`}
           </p>
           {finished && job.data.unmatched.length > 0 && (
             <details className="text-neutral-400">
-              <summary className="cursor-pointer">{job.data.unmatched.length} games not found on IGDB (saved without a cover)</summary>
+              <summary className="cursor-pointer">{job.data.unmatched.length} items not matched (saved without a cover)</summary>
               <ul className="mt-1 list-disc pl-5">
                 {job.data.unmatched.map((t) => (
                   <li key={t}>{t}</li>

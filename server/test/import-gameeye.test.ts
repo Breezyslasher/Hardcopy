@@ -49,6 +49,8 @@ async function waitFor(id: string) {
 
 describe('csv', () => {
   it('reads quoted fields, doubled quotes, newlines and a space before a quote', () => {
+    // A last row ending in a comma without a newline is kept.
+    expect(parseCsv('a,b\n1,2,')).toEqual([['a', 'b'], ['1', '2', '']]);
     expect(parseCsv('a,"b, c", "d""e",f\r\n"g\nh",?,\n')).toEqual([
       ['a', 'b, c', 'd"e', 'f'],
       ['g\nh', '?', ''],

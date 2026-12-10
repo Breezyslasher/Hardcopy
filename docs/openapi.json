@@ -1617,6 +1617,10 @@
           "igdb": {
             "type": "boolean",
             "description": "Games will be matched on IGDB for covers and years"
+          },
+          "gameeye": {
+            "type": "boolean",
+            "description": "Items will be matched in the downloaded GameEye database for covers, barcodes and release dates"
           }
         },
         "required": [
@@ -1627,7 +1631,8 @@
           "byType",
           "skipped",
           "alreadyImported",
-          "igdb"
+          "igdb",
+          "gameeye"
         ]
       },
       "ImportJobInput": {
@@ -1679,12 +1684,24 @@
             "maximum": 9007199254740991,
             "description": "Games matched on IGDB"
           },
+          "matchedGameEye": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Items found in the downloaded GameEye database"
+          },
+          "updated": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Items imported before that got a missing cover, barcode, catalog number or release date"
+          },
           "unmatched": {
             "type": "array",
             "items": {
               "type": "string"
             },
-            "description": "Games saved with the export details only"
+            "description": "Items saved with the export details only (no GameEye or IGDB match)"
           },
           "failed": {
             "type": "array",
@@ -1735,6 +1752,8 @@
           "createdEditions",
           "createdCopies",
           "matched",
+          "matchedGameEye",
+          "updated",
           "unmatched",
           "failed",
           "alreadyImported",
@@ -3602,6 +3621,10 @@
           "igdb": {
             "type": "boolean",
             "description": "Games will be matched on IGDB for covers and years"
+          },
+          "gameeye": {
+            "type": "boolean",
+            "description": "Items will be matched in the downloaded GameEye database for covers, barcodes and release dates"
           }
         },
         "required": [
@@ -3612,7 +3635,8 @@
           "byType",
           "skipped",
           "alreadyImported",
-          "igdb"
+          "igdb",
+          "gameeye"
         ],
         "additionalProperties": false
       },
@@ -3665,12 +3689,24 @@
             "maximum": 9007199254740991,
             "description": "Games matched on IGDB"
           },
+          "matchedGameEye": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Items found in the downloaded GameEye database"
+          },
+          "updated": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Items imported before that got a missing cover, barcode, catalog number or release date"
+          },
           "unmatched": {
             "type": "array",
             "items": {
               "type": "string"
             },
-            "description": "Games saved with the export details only"
+            "description": "Items saved with the export details only (no GameEye or IGDB match)"
           },
           "failed": {
             "type": "array",
@@ -3722,6 +3758,8 @@
           "createdEditions",
           "createdCopies",
           "matched",
+          "matchedGameEye",
+          "updated",
           "unmatched",
           "failed",
           "alreadyImported",
@@ -8913,7 +8951,7 @@
         "tags": [
           "import"
         ],
-        "description": "Starts a background import and returns the job; poll GET /import/jobs/{id} for progress. Each row becomes a copy (with its ownership as completeness, price paid, notes, tags and the date it was added in GameEye) and gets one value from the export, source `gameeye`. Rows with the same title and platform share an edition. With IGDB set up, each game is matched there once for cover, year and IGDB id. Running it again with the same file adds nothing twice.",
+        "description": "Starts a background import and returns the job; poll GET /import/jobs/{id} for progress. Each row becomes a copy (with its ownership as completeness, price paid, notes, tags and the date it was added in GameEye) and gets one value from the export, source `gameeye`. Rows with the same title and platform share an edition. With the unofficial GameEye provider downloaded, every row (games, systems, controllers, accessories, toys) is found in its database for cover, barcode, catalog number and release date. With IGDB set up, each game is matched there once for cover, year and IGDB id. Running it again with the same file adds nothing twice, but fills in covers and barcodes missing from items imported before.",
         "requestBody": {
           "required": true,
           "content": {
