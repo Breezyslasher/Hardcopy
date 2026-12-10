@@ -68,6 +68,9 @@ const PLATFORM_NAMES: Record<string, string> = {
   'nintendo nes': 'NES',
   'nintendo snes': 'Super Nintendo',
   'super nintendo': 'Super Nintendo',
+  'nes/famicom': 'NES',
+  'snes/super famicom': 'Super Nintendo',
+  'sega genesis/mega drive': 'Sega Genesis',
   'oculus quest': 'Meta Quest',
   'sega genesis': 'Sega Genesis',
   'sega dreamcast': 'Dreamcast',
@@ -138,7 +141,7 @@ function ownership(raw: string): Pick<PlannedCopy, 'completeness' | 'missingItem
 }
 
 /** Bracketed parts of a title: "Fallout 3 [Game of the Year Edition] [Greatest Hits]". */
-function brackets(title: string): { base: string; parts: string[] } {
+export function brackets(title: string): { base: string; parts: string[] } {
   const parts = [...title.matchAll(/\[([^\]]+)\]/g)].map((m) => m[1]!.trim()).filter(Boolean);
   return { base: title.replace(/\s*\[[^\]]*\]\s*/g, ' ').replace(/\s+/g, ' ').trim(), parts };
 }
@@ -148,7 +151,7 @@ const STORAGE = /^\d+\s*(gb|tb|mb)$/i;
 const COLOR =
   /\b(black|white|red|blue|green|gray|grey|silver|gold|pink|purple|orange|yellow|cobalt|pearl|flame|magma|metallic|camo|clear|crystal)\b/i;
 
-function hardwareParts(title: string, category: string, platform: string | null) {
+export function hardwareParts(title: string, category: string, platform: string | null) {
   const { base, parts } = brackets(title);
   const details: Record<string, unknown> = {};
   if (platform) details.platform = platform;
@@ -176,7 +179,7 @@ const TOY_VARIANT = /^(crystal|legendary|dark|light|series\s*\d+|variant|chase|s
 const ADVENTURE_PACKS =
   /^(pirate seas|dragon'?s peak|empire of ice|darklight crypt|sheep wreck island|tower of time|mirror of mystery|nightmare express|sunscraper spire|midnight museum|lost imaginite mines)$/i;
 
-function toyParts(title: string, line: string) {
+export function toyParts(title: string, line: string) {
   const { base, parts } = brackets(title);
   const details: Record<string, unknown> = { line };
   let format = 'figure';
@@ -200,7 +203,7 @@ function toyParts(title: string, line: string) {
 }
 
 /** Game format for a platform; GameEye covers a few the title parser does not. */
-function gameFormat(platform: string | null): string {
+export function gameFormat(platform: string | null): string {
   if (platform && /atari|colecovision|intellivision/i.test(platform)) return 'cartridge';
   if (platform && /quest|oculus/i.test(platform)) return 'other';
   return gameFormatForPlatform(platform) ?? 'other';

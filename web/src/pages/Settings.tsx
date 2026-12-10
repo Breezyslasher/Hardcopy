@@ -432,7 +432,7 @@ function Unofficial({ s, admin }: { s: SettingsData; admin: boolean }) {
       description={
         <>
           <Badge tone="warn">Unofficial — may break</Badge> These sources have no public API. Hardcopy makes the same requests their own app makes, with your own
-          account. This is against their terms of service; use at your own risk. Each disc costs one request, then it is cached forever.
+          account where one is needed. This is against their terms of service; use at your own risk. Each lookup is cached forever.
         </>
       }
     >
@@ -477,8 +477,104 @@ function Unofficial({ s, admin }: { s: SettingsData; admin: boolean }) {
           </form>
         )}
         <ErrorText>{patch.error ? errorMessage(patch.error) : null}</ErrorText>
+        <GameEye s={s} admin={admin} />
       </div>
     </Section>
+  );
+}
+
+function megabytes(bytes: number) {
+  return `${(bytes / 1_000_000).toFixed(0)} MB`;
+}
+
+function GameEye({ s, admin }: { s: SettingsData; admin: boolean }) {
+  const qc = useQueryClient();
+  const patch = usePatch();
+  const v = s.values as Record<string, unknown>;
+  const [days, setDays] = useState(String(v.gameeyeUpdateDays ?? 7));
+  const status = useQuery({
+    queryKey: ['gameeye'],
+    queryFn: () => unwrap(api.GET('/api/v1/providers/gameeye')),
+    refetchInterval: (q) => (q.state.data?.state === 'downloading' ? 1500 : false),
+  });
+  const refresh = () => {
+    qc.invalidateQueries({ queryKey: ['gameeye'] });
+    qc.invalidateQueries({ queryKey: ['providers'] });
+  };
+  const update = useMutation({
+    mutationFn: (force: boolean) => unwrap(api.POST('/api/v1/providers/gameeye/update', { body: { force } })),
+    onSettled: refresh,
+  });
+  const remove = useMutation({ mutationFn: () => unwrap(api.DELETE('/api/v1/providers/gameeye')), onSettled: refresh });
+  const st = status.data;
+  const enabled = v.gameeyeEnabled === true;
+  return (
+    <div className="space-y-3 border-t border-neutral-800 pt-4">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <h3 className="font-medium">GameEye (games, consoles, accessories, toys-to-life)</h3>
+          <p className="text-xs text-neutral-500">
+            Downloads the database the GameEye app uses offline (about 150 MB, 300 MB unpacked) into the data volume. Barcodes are then looked up locally, with
+            no request per scan. It is downloaded again only when GameEye publishes a new version.
+          </p>
+        </div>
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={enabled}
+            disabled={!admin || s.envOverrides.includes('gameeyeEnabled')}
+            onChange={(e) => patch.mutate({ gameeyeEnabled: e.target.checked }, { onSuccess: refresh })}
+          />
+          Enabled
+        </label>
+      </div>
+      {st && (
+        <p className="text-sm text-neutral-400">
+          {st.state === 'ready' && (
+            <>
+              Version {st.version}: {st.items?.toLocaleString()} items, {st.barcodes?.toLocaleString()} barcodes. Downloaded{' '}
+              {st.downloadedAt ? new Date(st.downloadedAt).toLocaleDateString() : ''}
+              {st.checkedAt ? `, last checked ${new Date(st.checkedAt).toLocaleDateString()}` : ''}.
+            </>
+          )}
+          {st.state === 'missing' && 'Not downloaded.'}
+          {st.state === 'downloading' && (
+            <span className="inline-flex items-center gap-2">
+              <Spinner /> Downloading
+              {st.progress ? ` ${megabytes(st.progress.receivedBytes)}${st.progress.totalBytes ? ` of ${megabytes(st.progress.totalBytes)}` : ''}` : ''}…
+            </span>
+          )}
+          {st.state === 'error' && <span className="text-red-400">Last download failed: {st.error}</span>}
+        </p>
+      )}
+      {admin && enabled && (
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" disabled={st?.state === 'downloading' || update.isPending} onClick={() => update.mutate(false)}>
+            {st?.state === 'ready' ? 'Check for update' : 'Download now'}
+          </Button>
+          {st?.state === 'ready' && (
+            <Button type="button" variant="danger" disabled={remove.isPending} onClick={() => remove.mutate()}>
+              Delete local copy
+            </Button>
+          )}
+        </div>
+      )}
+      {admin && (
+        <form
+          className="flex items-end gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            patch.mutate({ gameeyeUpdateDays: Number(days) });
+          }}
+        >
+          <Field label="Days between update checks" className="flex-1">
+            <Input inputMode="numeric" value={days} onChange={(e) => setDays(e.target.value)} />
+          </Field>
+          <Button type="submit">Save</Button>
+        </form>
+      )}
+      <ErrorText>{update.error ? errorMessage(update.error) : remove.error ? errorMessage(remove.error) : null}</ErrorText>
+    </div>
   );
 }
 

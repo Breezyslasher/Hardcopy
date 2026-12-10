@@ -14,7 +14,9 @@ from the **copy** you physically own (condition, completeness, purchase details)
 > toys-to-life and trading cards), barcode resolution
 > with a confirm step, library / item / shelf views, manual values with history,
 > JSON / CSV export, settings, API tokens and the REST API, plus the opt-in
-> unofficial Blu-ray.com provider (you supply the app signing key), and automatic
+> unofficial Blu-ray.com provider (you supply the app signing key), the opt-in
+> unofficial GameEye provider (games, consoles, accessories and toys-to-life by
+> barcode from a local copy of GameEye's offline database), and automatic
 > values from Discogs (music) and eBay (everything else), and a GameEye importer
 > (Settings > Import). More importers are next. See
 > `CLAUDE.md` for the roadmap and [`docs/providers.md`](docs/providers.md) for the
