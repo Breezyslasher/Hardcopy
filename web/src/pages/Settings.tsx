@@ -154,8 +154,11 @@ function ImportSection({ currency }: { currency: string }) {
           )}
           {start.error && <ErrorText>{errorMessage(start.error)}</ErrorText>}
           <div className="flex gap-2">
-            <Button disabled={!p.copies || start.isPending} onClick={() => csv && start.mutate(csv)}>
-              Import {p.copies} item{p.copies === 1 ? '' : 's'}
+            {/* With nothing new to add, a run still fills in GameEye covers for earlier imports. */}
+            <Button disabled={(!p.copies && !(p.gameeye && p.alreadyImported)) || start.isPending} onClick={() => csv && start.mutate(csv)}>
+              {p.copies
+                ? `Import ${p.copies} item${p.copies === 1 ? '' : 's'}`
+                : `Fill in covers for ${p.alreadyImported} item${p.alreadyImported === 1 ? '' : 's'}`}
             </Button>
             <Button variant="ghost" onClick={reset}>
               Cancel
