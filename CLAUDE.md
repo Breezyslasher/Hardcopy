@@ -178,7 +178,7 @@ Each pricing source is a provider module too: `getValue(edition, condition) -> P
 ## Import / export
 
 - Export full collection as JSON (lossless) and CSV (flat).
-- Import: CSV with a column-mapping step, Discogs collection (via API), and importers for DVinyl, Media Vault and Koillection exports where feasible.
+- Import: GameEye collection export (done), CSV with a column-mapping step, Discogs collection (via API), and importers for DVinyl, Media Vault and Koillection exports where feasible.
 - Imports run as background jobs with a progress view and a dry-run preview.
 
 ## UI essentials
