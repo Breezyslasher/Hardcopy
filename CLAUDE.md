@@ -8,7 +8,7 @@ Owner: Breezy (github.com/Breezyslasher). Runs on my OpenMediaVault server in Do
 
 ## Goals (in priority order)
 
-1. **Every physical media type in one place** — movies, TV seasons/box sets, music, books, manga, comics, video games, plus a generic "other" type.
+1. **Every physical media type in one place** — movies, TV seasons/box sets, music, books, manga, comics, video games, consoles and accessories, toys-to-life, trading cards, plus a generic "other" type.
 2. **Edition-level tracking** — not "I own The Matrix" but "I own the 2018 4K UHD steelbook, region A, with slipcover, sealed."
 3. **Value tracking with history** — current value per item, a stored price history, and collection totals over time.
 4. **Fast entry** — barcode scan from a phone, search-and-pick from metadata sources, bulk import. Typing everything by hand is a failure.
@@ -72,6 +72,9 @@ Media-type specifics live in a typed JSON column validated per type (e.g. track 
 | Manga | Tankōbon, Omnibus, Box set |
 | Comic | Single issue, Trade paperback, Hardcover, Omnibus |
 | Game | Platform + format (cartridge, disc, card, UMD, Vita card…), with region |
+| Console / accessory | Console, handheld, controller, accessory; platform, model, color, storage, included items |
+| Toys-to-life | Figure, NFC card, starter pack, playset (amiibo, Skylanders, Disney Infinity, Lego Dimensions, Starlink…) |
+| Cards | Single card, graded slab (grader, grade, cert number), sealed product (booster box, pack, deck…), lot; trading card games and sports cards |
 | Other | Free-form |
 
 ---
@@ -86,6 +89,8 @@ Each source is a provider module behind one interface: `search(query)`, `lookupB
 - Manga: AniList / MangaDex for series info, ISBN sources for individual volumes
 - Comics: Comic Vine
 - Games: IGDB (via Twitch credentials)
+- Toys-to-life: AmiiboAPI (no key)
+- Trading cards: Scryfall (Magic), Pokémon TCG API (key optional), YGOPRODeck (Yu-Gi-Oh!); sports cards are entered manually
 - Movies / TV editions (unofficial, opt-in): Blu-ray.com — see "Unofficial providers" below
 
 Cache responses and cover images locally. Respect each API's rate limits and terms; Discogs needs a proper User-Agent.
@@ -154,7 +159,7 @@ Each pricing source is a provider module too: `getValue(edition, condition) -> P
 
 - **Music:** Discogs marketplace stats / price suggestions.
 - **Games:** eBay Browse API (free developer keys) using sold/used listing data where available; PriceCharting as an optional paid provider.
-- **Movies, books, manga, comics:** eBay as the default automatic source; manual entry always available.
+- **Movies, books, manga, comics, consoles and accessories, toys-to-life, cards:** eBay as the default automatic source (cards add set, number and grade to the search); manual entry always available.
 - Every value records its source and date. The UI shows which source a value came from and how old it is.
 - A scheduled job refreshes values (default weekly, configurable), staggered to stay inside rate limits.
 - Never bulk-scrape or crawl any site for prices. Unofficial providers follow the rules in "Unofficial providers" above. Otherwise, if a source has no API, support manual entry or CSV import for it instead.

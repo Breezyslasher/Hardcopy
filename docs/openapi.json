@@ -210,6 +210,9 @@
                   "manga",
                   "comic",
                   "game",
+                  "hardware",
+                  "toys",
+                  "cards",
                   "other"
                 ]
               },
@@ -499,6 +502,9 @@
                           "manga",
                           "comic",
                           "game",
+                          "hardware",
+                          "toys",
+                          "cards",
                           "other"
                         ]
                       },
@@ -783,6 +789,9 @@
               "manga",
               "comic",
               "game",
+              "hardware",
+              "toys",
+              "cards",
               "other"
             ]
           },
@@ -1128,6 +1137,9 @@
                 "manga",
                 "comic",
                 "game",
+                "hardware",
+                "toys",
+                "cards",
                 "other"
               ]
             }
@@ -1670,6 +1682,9 @@
                   "manga",
                   "comic",
                   "game",
+                  "hardware",
+                  "toys",
+                  "cards",
                   "other"
                 ]
               },
@@ -1963,6 +1978,9 @@
                           "manga",
                           "comic",
                           "game",
+                          "hardware",
+                          "toys",
+                          "cards",
                           "other"
                         ]
                       },
@@ -2252,6 +2270,9 @@
               "manga",
               "comic",
               "game",
+              "hardware",
+              "toys",
+              "cards",
               "other"
             ]
           },
@@ -2601,6 +2622,9 @@
                 "manga",
                 "comic",
                 "game",
+                "hardware",
+                "toys",
+                "cards",
                 "other"
               ]
             }
@@ -3785,6 +3809,17 @@
                       }
                     ]
                   },
+                  "pokemonTcgApiKey": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "pricechartingToken": {
                     "anyOf": [
                       {
@@ -3991,6 +4026,9 @@
                   "manga",
                   "comic",
                   "game",
+                  "hardware",
+                  "toys",
+                  "cards",
                   "other"
                 ]
               }
@@ -4086,6 +4124,9 @@
                       "manga",
                       "comic",
                       "game",
+                      "hardware",
+                      "toys",
+                      "cards",
                       "other"
                     ]
                   },
@@ -4236,6 +4277,9 @@
                       "manga",
                       "comic",
                       "game",
+                      "hardware",
+                      "toys",
+                      "cards",
                       "other"
                     ]
                   },
@@ -4569,6 +4613,9 @@
                   "manga",
                   "comic",
                   "game",
+                  "hardware",
+                  "toys",
+                  "cards",
                   "other"
                 ]
               }
@@ -5258,6 +5305,9 @@
                   "manga",
                   "comic",
                   "game",
+                  "hardware",
+                  "toys",
+                  "cards",
                   "other"
                 ]
               }
@@ -6404,6 +6454,9 @@
                 "manga",
                 "comic",
                 "game",
+                "hardware",
+                "toys",
+                "cards",
                 "other"
               ]
             },
@@ -6585,6 +6638,9 @@
                 "manga",
                 "comic",
                 "game",
+                "hardware",
+                "toys",
+                "cards",
                 "other"
               ]
             },
@@ -6776,6 +6832,9 @@
                           "manga",
                           "comic",
                           "game",
+                          "hardware",
+                          "toys",
+                          "cards",
                           "other"
                         ]
                       },

@@ -20,7 +20,17 @@ const CATEGORIES: Partial<Record<MediaType, string>> = {
   manga: '267',
   comic: '63', // Comic Books & Memorabilia
   game: '1249', // Video Games & Consoles
+  hardware: '1249',
+  // Trading cards: collectible card games; sports cards use their own category (see categoryFor).
+  cards: '2536', // Collectible Card Games
 };
+
+const SPORTS = /baseball|basketball|football|hockey|soccer|golf|racing|wrestling|ufc|tennis|sports?/i;
+
+function categoryFor(input: PricingInput): string | undefined {
+  if (input.type === 'cards' && typeof input.details.game === 'string' && SPORTS.test(input.details.game)) return '212'; // Sports Trading Cards
+  return CATEGORIES[input.type];
+}
 
 /** Words added to a title search so it finds the same kind of item. */
 const FORMAT_WORDS: Record<string, string> = {
@@ -96,10 +106,20 @@ const words = (s: string) =>
 /** Search text for a copy: title, plus format, edition name and (for games) platform. */
 export function titleQuery(input: PricingInput): string {
   const parts = [input.title];
-  if (input.type === 'game' && typeof input.details.platform === 'string') parts.push(input.details.platform);
+  const d = input.details;
+  const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null);
+  if (input.type === 'game' && str(d.platform)) parts.push(str(d.platform)!);
   const fw = FORMAT_WORDS[input.format];
-  if (fw && input.type !== 'game') parts.push(fw);
-  if (input.editionName) parts.push(input.editionName);
+  if (fw && input.type !== 'game' && input.type !== 'cards') parts.push(fw);
+  if (input.type === 'cards') {
+    // Set and number find the printing; a slab adds its grader and grade ("PSA 10").
+    for (const v of [d.set, d.number, d.variant]) if (str(v)) parts.push(str(v)!);
+    if (input.format === 'graded' && str(d.grade)) parts.push(`${str(d.grader) ?? ''} ${str(d.grade)}`.trim());
+    if (input.format === 'sealed' && str(d.sealedType)) parts.push(str(d.sealedType)!);
+  } else if (input.type === 'toys') {
+    if (str(d.line) && !input.title.toLowerCase().includes(str(d.line)!.toLowerCase())) parts.push(str(d.line)!);
+    if (input.format === 'nfc_card') parts.push('card');
+  } else if (input.editionName) parts.push(input.editionName);
   return parts.join(' ').replace(/\s+/g, ' ').trim().slice(0, 100);
 }
 
@@ -160,7 +180,7 @@ export const ebayPricing: PricingProvider = {
 
     const need = words(input.title);
     const params: Record<string, string> = { q: titleQuery(input), filter };
-    const cat = CATEGORIES[input.type];
+    const cat = categoryFor(input);
     if (cat) params.category_ids = cat;
     const items = (await search(ctx, params)).filter((it) => {
       const have = new Set(words(it.title ?? ''));

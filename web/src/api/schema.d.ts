@@ -731,6 +731,7 @@ export interface paths {
                         igdbClientSecret?: string | null;
                         googleBooksApiKey?: string | null;
                         metronToken?: string | null;
+                        pokemonTcgApiKey?: string | null;
                         pricechartingToken?: string | null;
                         ebayClientId?: string | null;
                         ebayClientSecret?: string | null;
@@ -783,7 +784,7 @@ export interface paths {
                     order?: "asc" | "desc";
                     sort?: "title" | "year" | "createdAt" | "updatedAt";
                     /** @description Filter by media type(s), comma-separated */
-                    type?: ("movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "other")[];
+                    type?: ("movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "hardware" | "toys" | "cards" | "other")[];
                     /** @description Title contains */
                     q?: string;
                     year?: number;
@@ -823,7 +824,7 @@ export interface paths {
                 content: {
                     "application/json": {
                         /** @enum {string} */
-                        type: "movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "other";
+                        type: "movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "hardware" | "toys" | "cards" | "other";
                         title: string;
                         year?: number | null;
                         creators?: string[];
@@ -955,7 +956,7 @@ export interface paths {
                 content: {
                     "application/json": {
                         /** @enum {string} */
-                        type?: "movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "other";
+                        type?: "movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "hardware" | "toys" | "cards" | "other";
                         title?: string;
                         year?: number | null;
                         creators?: string[];
@@ -1086,7 +1087,7 @@ export interface paths {
                     order?: "asc" | "desc";
                     sort?: "createdAt" | "updatedAt" | "releaseDate" | "title" | "format";
                     workId?: number;
-                    type?: ("movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "other")[];
+                    type?: ("movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "hardware" | "toys" | "cards" | "other")[];
                     format?: string[];
                     /** @description Exact barcode (normalized) */
                     barcode?: string;
@@ -1409,7 +1410,7 @@ export interface paths {
                     pageSize?: number;
                     order?: "asc" | "desc";
                     sort?: "title" | "createdAt" | "updatedAt" | "purchaseDate" | "purchasePrice" | "year" | "value";
-                    type?: ("movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "other")[];
+                    type?: ("movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "hardware" | "toys" | "cards" | "other")[];
                     format?: string[];
                     editionId?: number;
                     workId?: number;
@@ -1989,7 +1990,7 @@ export interface paths {
             parameters: {
                 query: {
                     q: string;
-                    type?: "movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "other";
+                    type?: "movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "hardware" | "toys" | "cards" | "other";
                     provider?: string;
                     year?: number;
                     /** @description Game platform hint */
@@ -2110,7 +2111,7 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
-                    type?: "movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "other";
+                    type?: "movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "hardware" | "toys" | "cards" | "other";
                     /** @description Comic issue number, when issueNeeded was true */
                     issue?: string;
                 };
@@ -2288,7 +2289,7 @@ export interface paths {
                         /** @description Or create one (reused if a work of the same type shares an external ID) */
                         work?: {
                             /** @enum {string} */
-                            type: "movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "other";
+                            type: "movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "hardware" | "toys" | "cards" | "other";
                             title: string;
                             year?: number | null;
                             creators?: string[];
@@ -2877,7 +2878,7 @@ export interface components {
             url?: string | null;
             work: {
                 /** @enum {string} */
-                type: "movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "other";
+                type: "movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "hardware" | "toys" | "cards" | "other";
                 title: string;
                 year?: number | null;
                 creators?: string[];
@@ -2937,7 +2938,7 @@ export interface components {
                 markers: string[];
                 seasons: number[];
                 platform: string | null;
-                type: ("movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "other") | null;
+                type: ("movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "hardware" | "toys" | "cards" | "other") | null;
             } | null;
             sourcesTried: string[];
             errors: {
@@ -2993,7 +2994,7 @@ export interface components {
         WorkInput: {
             id: number;
             /** @enum {string} */
-            type: "movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "other";
+            type: "movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "hardware" | "toys" | "cards" | "other";
             title: string;
             year: number | null;
             creators: string[];
@@ -3058,7 +3059,7 @@ export interface components {
         MetadataProviderInput: {
             id: string;
             name: string;
-            mediaTypes: ("movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "other")[];
+            mediaTypes: ("movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "hardware" | "toys" | "cards" | "other")[];
             /** @description False when required credentials are not configured */
             enabled: boolean;
             /** @description Unofficial providers are opt-in and may break */
@@ -3189,7 +3190,7 @@ export interface components {
             url?: string | null;
             work: {
                 /** @enum {string} */
-                type: "movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "other";
+                type: "movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "hardware" | "toys" | "cards" | "other";
                 title: string;
                 year?: number | null;
                 creators?: string[];
@@ -3249,7 +3250,7 @@ export interface components {
                 markers: string[];
                 seasons: number[];
                 platform: string | null;
-                type: ("movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "other") | null;
+                type: ("movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "hardware" | "toys" | "cards" | "other") | null;
             } | null;
             sourcesTried: string[];
             errors: {
@@ -3305,7 +3306,7 @@ export interface components {
         Work: {
             id: number;
             /** @enum {string} */
-            type: "movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "other";
+            type: "movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "hardware" | "toys" | "cards" | "other";
             title: string;
             year: number | null;
             creators: string[];
@@ -3370,7 +3371,7 @@ export interface components {
         MetadataProvider: {
             id: string;
             name: string;
-            mediaTypes: ("movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "other")[];
+            mediaTypes: ("movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "hardware" | "toys" | "cards" | "other")[];
             /** @description False when required credentials are not configured */
             enabled: boolean;
             /** @description Unofficial providers are opt-in and may break */

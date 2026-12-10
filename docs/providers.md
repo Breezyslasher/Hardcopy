@@ -16,6 +16,10 @@ backoff, and successful responses are cached in the database for 30 days.
 | Google Books | book, manga, comic | `googleBooksApiKey` (optional, raises quota) | ISBN fallback; search |
 | IGDB | game | `igdbClientId` + `igdbClientSecret` (Twitch app) | Game details: developer, publisher, platforms |
 | Metron | comic | `metronToken` (free account, API token) | Single-issue barcode (UPC + 5-digit add-on) -> exact issue, variant cover and printing; search. 20 requests/minute |
+| AmiiboAPI | toys | none | Every amiibo figure and card with its series and image; search by name, then character. Also names a scanned amiibo box |
+| Scryfall | cards | none | Magic: The Gathering; each printing (set + collector number) is a separate result |
+| Pokémon TCG API | cards | `pokemonTcgApiKey` (optional, raises the daily limit) | Pokémon cards; a trailing number ("Charizard 4/102") narrows to that card. 5xx answers are retried |
+| YGOPRODeck | cards | none | Yu-Gi-Oh!; one result per printing (set code, e.g. LOB-EN005) |
 | UPCitemdb | any | `upcitemdbKey` (optional; free trial ~100/day without) | Barcode -> retail product name for the title parser |
 
 | Blu-ray.com (unofficial) | movie, tv | `blurayComEnabled` + `blurayComSecret` (app signing key); your own `blurayComUsername` / `blurayComPassword` optional | Barcode -> exact disc edition; see `server/src/providers/unofficial/bluray-com/README.md` |
@@ -63,6 +67,15 @@ Not yet implemented: Hardcover, AniList / MangaDex, Comic Vine, PriceCharting
      the user's region while the others are from known other countries, that
      one gets 0.9 and opens directly. Listings without a country stay a pick
      list at 0.75.
+   - Toys-to-life: UPC lookup -> title parser; an amiibo box name
+     ("Link amiibo - The Legend of Zelda Series") is matched on AmiiboAPI by
+     name and series (0.85 for one clear match, else a pick list at 0.6),
+     keeping the scanned barcode and the figure / card format.
+   - Consoles and accessories, sealed card products: UPC lookup -> title
+     parser. The parser tells a console ("... Console", "Switch Lite"), a
+     controller, an accessory (dock, charger, headset...) and sealed cards
+     (booster box, elite trainer box, deck...) apart from a game on the same
+     platform. Single cards have no barcode: add them by search.
    - Movie, TV, game, comic (no ISBN), other: UPC lookup -> title parser ->
      TMDB (movie/TV) or IGDB (game). Confidence 0.35-0.8 from title similarity,
      year and platform. For movies and TV, when exactly one TMDB result has

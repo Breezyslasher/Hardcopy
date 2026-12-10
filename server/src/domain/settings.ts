@@ -34,6 +34,7 @@ export const SETTING_DEFS = {
   igdbClientSecret: def({ schema: z.string().min(1), default: null, secret: true, env: 'IGDB_CLIENT_SECRET', description: 'Twitch client secret for IGDB (games)' }),
   googleBooksApiKey: def({ schema: z.string().min(1), default: null, secret: true, env: 'GOOGLE_BOOKS_API_KEY', description: 'Google Books API key (optional)' }),
   metronToken: def({ schema: z.string().min(1), default: null, secret: true, env: 'METRON_API_TOKEN', description: 'Metron API token (comic issues by barcode); create one under API Tokens on your metron.cloud account page' }),
+  pokemonTcgApiKey: def({ schema: z.string().min(1), default: null, secret: true, env: 'POKEMONTCG_API_KEY', description: 'Pokémon TCG API key (optional; raises the daily limit)' }),
   pricechartingToken: def({ schema: z.string().min(1), default: null, secret: true, env: 'PRICECHARTING_TOKEN', description: 'PriceCharting API token (games, paid)' }),
   ebayClientId: def({ schema: z.string().min(1), default: null, secret: true, env: 'EBAY_CLIENT_ID', description: 'eBay developer client ID' }),
   ebayClientSecret: def({ schema: z.string().min(1), default: null, secret: true, env: 'EBAY_CLIENT_SECRET', description: 'eBay developer client secret' }),

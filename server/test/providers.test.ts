@@ -55,7 +55,7 @@ describe('provider registry', () => {
   it('hides providers without credentials', () => {
     const { ctx } = setup([], {});
     const ids = enabledProviders(ctx.settings).map((p) => p.id);
-    expect(ids).toEqual(['musicbrainz', 'openlibrary', 'googlebooks']);
+    expect(ids).toEqual(['musicbrainz', 'openlibrary', 'googlebooks', 'amiibo', 'pokemontcg', 'scryfall', 'ygoprodeck']);
     expect(enabledProviders(ctx.settings, 'music').map((p) => p.id)).toEqual(['musicbrainz']);
   });
 });

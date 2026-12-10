@@ -27,6 +27,8 @@ export interface RequestOptions {
   cacheKey?: string;
   /** Slows this provider down further than its default rate limit (never speeds it up). */
   minIntervalMs?: number;
+  /** Also retry 5xx answers, for read-only APIs known to fail now and then (Pokémon TCG API). */
+  retryServerErrors?: boolean;
 }
 
 const DAY = 24 * 60 * 60;
@@ -45,6 +47,11 @@ export const RATE_LIMITS: Record<string, number> = {
   ebay: 500,
   // Metron allows 20 requests a minute per user.
   metron: 3100,
+  // AmiiboAPI, Scryfall (asks for 50-100 ms between requests), Pokémon TCG API, YGOPRODeck (20/s).
+  amiibo: 500,
+  scryfall: 120,
+  pokemontcg: 300,
+  ygoprodeck: 100,
   covers: 50,
   // Unofficial provider: hard floor of one request per 2 seconds.
   bluray_com: 2000,
@@ -109,7 +116,7 @@ export class HttpClient {
       } catch (err) {
         throw new ProviderError(provider, `request failed: ${(err as Error).message}`);
       }
-      if (res.status !== 429 && res.status !== 503) break;
+      if (res.status !== 429 && res.status !== 503 && !(options.retryServerErrors && res.status >= 500)) break;
     }
     if (res.status === 404) return null;
     if (!res.ok) throw new ProviderError(provider, `HTTP ${res.status}`, res.status);

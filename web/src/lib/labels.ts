@@ -8,6 +8,9 @@ export const MEDIA_TYPES: { id: MediaType; label: string }[] = [
   { id: 'manga', label: 'Manga' },
   { id: 'comic', label: 'Comic' },
   { id: 'game', label: 'Game' },
+  { id: 'hardware', label: 'Console / accessory' },
+  { id: 'toys', label: 'Toys-to-life' },
+  { id: 'cards', label: 'Cards' },
   { id: 'other', label: 'Other' },
 ];
 
@@ -41,8 +44,88 @@ const FORMAT_LABELS: Record<string, string> = {
   card: 'Game card',
   digital_code: 'Digital code',
   floppy: 'Floppy',
+  console: 'Console',
+  handheld: 'Handheld',
+  controller: 'Controller',
+  accessory: 'Accessory',
+  figure: 'Figure',
+  nfc_card: 'Card',
+  starter_pack: 'Starter pack',
+  playset: 'Playset / pack',
+  single: 'Single card',
+  graded: 'Graded card',
+  sealed: 'Sealed product',
+  lot: 'Lot',
   other: 'Other',
 };
+
+/** A field of an edition's type-specific details, edited as text. */
+export interface DetailField {
+  key: string;
+  label: string;
+  hint?: string;
+  /** Comma-separated list stored as an array. */
+  list?: boolean;
+  /** Only shown when this returns true for the edition's format and current details. */
+  when?: (format: string, d: Record<string, string>) => boolean;
+}
+
+const SPORTS = /baseball|basketball|football|hockey|soccer|golf|racing|wrestling|ufc|tennis|sport/i;
+
+/** Type-specific edition fields for the newer types; the older types have their own inputs. */
+export const DETAIL_FIELDS: Partial<Record<MediaType, DetailField[]>> = {
+  hardware: [
+    { key: 'platform', label: 'Platform', hint: 'e.g. Nintendo Switch, PlayStation 2' },
+    { key: 'model', label: 'Model', hint: 'e.g. HAC-001(-01), SCPH-39001' },
+    { key: 'color', label: 'Color' },
+    { key: 'storage', label: 'Storage', hint: 'e.g. 1 TB' },
+    { key: 'includes', label: 'Includes', hint: 'Comma-separated, e.g. 2 controllers, HDMI cable', list: true },
+  ],
+  toys: [
+    { key: 'line', label: 'Line', hint: 'amiibo, Skylanders, Disney Infinity, Lego Dimensions…' },
+    { key: 'series', label: 'Series', hint: 'e.g. Super Smash Bros., Skylanders Giants' },
+    { key: 'character', label: 'Character' },
+    { key: 'variant', label: 'Variant', hint: 'e.g. Gold, Light-up, Chase' },
+    { key: 'platform', label: 'Works with', hint: 'Platform, for starter packs' },
+  ],
+  cards: [
+    { key: 'game', label: 'Game', hint: 'Pokémon, Magic: The Gathering, Yu-Gi-Oh!, Baseball…' },
+    { key: 'sealedType', label: 'Product', hint: 'Booster box, booster pack, elite trainer box, deck…', when: (f) => f === 'sealed' },
+    { key: 'set', label: 'Set' },
+    { key: 'number', label: 'Card number', when: (f) => f !== 'sealed' },
+    { key: 'rarity', label: 'Rarity', when: (f) => f !== 'sealed' },
+    { key: 'variant', label: 'Variant', hint: 'Holo, reverse holo, foil, 1st edition, parallel…', when: (f) => f !== 'sealed' },
+    { key: 'player', label: 'Player', when: (_, d) => SPORTS.test(d.game ?? '') },
+    { key: 'team', label: 'Team', when: (_, d) => SPORTS.test(d.game ?? '') },
+    { key: 'manufacturer', label: 'Brand', hint: 'Topps, Panini, Upper Deck…', when: (_, d) => SPORTS.test(d.game ?? '') },
+    { key: 'grader', label: 'Grader', hint: 'PSA, BGS, CGC, SGC', when: (f) => f === 'graded' },
+    { key: 'grade', label: 'Grade', hint: 'e.g. 10, 9.5', when: (f) => f === 'graded' },
+    { key: 'certNumber', label: 'Cert number', when: (f) => f === 'graded' },
+    { key: 'language', label: 'Language' },
+  ],
+};
+
+/** Details as form text: lists joined with commas. */
+export function detailText(type: MediaType, details: Record<string, unknown>): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const f of DETAIL_FIELDS[type] ?? []) {
+    const v = details[f.key];
+    out[f.key] = Array.isArray(v) ? v.join(', ') : v === undefined || v === null ? '' : String(v);
+  }
+  return out;
+}
+
+/** Applies form text to details: empty fields and fields hidden for the format are removed. */
+export function applyDetailText(type: MediaType, format: string, details: Record<string, unknown>, text: Record<string, string>) {
+  const out = { ...details };
+  for (const f of DETAIL_FIELDS[type] ?? []) {
+    const v = (text[f.key] ?? '').trim();
+    const shown = !f.when || f.when(format, text);
+    if (!v || !shown) delete out[f.key];
+    else out[f.key] = f.list ? v.split(',').map((x) => x.trim()).filter(Boolean) : v;
+  }
+  return out;
+}
 
 export const formatLabel = (f: string | null | undefined) => (f ? (FORMAT_LABELS[f] ?? f) : '');
 
@@ -83,6 +166,10 @@ export const SOURCE_LABELS: Record<string, string> = {
   bluray_com: 'Blu-ray.com',
   manual: 'Manual',
   ebay: 'eBay',
+  amiibo: 'AmiiboAPI',
+  scryfall: 'Scryfall',
+  pokemontcg: 'Pokémon TCG',
+  ygoprodeck: 'YGOPRODeck',
 };
 export const sourceLabel = (s: string) => SOURCE_LABELS[s] ?? s;
 

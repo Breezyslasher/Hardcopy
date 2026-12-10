@@ -15,6 +15,10 @@ export interface ParsedTitle {
   seasons: number[];
   completeSeries: boolean;
   platform: string | null;
+  /** Toys-to-life line ("amiibo", "Skylanders"...), when named. */
+  toyLine: string | null;
+  /** Toys-to-life series, e.g. "The Legend of Zelda" from "Link amiibo - The Legend of Zelda Series". */
+  series: string | null;
   /** Guessed media type, or null when nothing in the name says. */
   type: MediaType | null;
 }
@@ -86,6 +90,30 @@ const PLATFORMS: [string, RegExp][] = [
   ['PC', /\bpc\s*(dvd|cd|game)\b|\bwindows\b/i],
 ];
 
+/** Toys-to-life lines, display name then pattern. */
+const TOY_LINES: [string, RegExp][] = [
+  ['amiibo', /\bamiibo\b/i],
+  ['Skylanders', /\bskylanders?\b/i],
+  ['Disney Infinity', /\bdisney\s*infinity\b/i],
+  ['Lego Dimensions', /\blego\s*dimensions\b/i],
+  ['Starlink', /\bstarlink\b/i],
+];
+const TOY_FORMATS: [RegExp, string][] = [
+  [/\bstarter\s*(pack|set|kit)\b/i, 'starter_pack'],
+  [/\b(play\s*set|level\s*pack|adventure\s*pack|fun\s*pack|team\s*pack|story\s*pack|expansion\s*pack)\b/i, 'playset'],
+  [/\bcards?\b/i, 'nfc_card'],
+];
+/** Sealed trading card products. */
+const SEALED_CARDS =
+  /\b(booster\s*(box|pack|bundle|display)|elite\s*trainer\s*box|theme\s*deck|starter\s*deck|structure\s*deck|commander\s*deck|collector\s*box|hobby\s*box|blaster\s*box|mega\s*box|trading\s*card\s*game|tcg)\b/i;
+const CONTROLLER = /\b(controller|joy-?cons?|gamepad|dualshock|dualsense|wiimote|wii\s*remote|nunchuk)\b/i;
+const ACCESSORY =
+  /\b(headset|charger|charging|dock|adapter|cable|memory\s*card|stand|carrying\s*case|grip|steering\s*wheel|microphone|camera|kinect|power\s*supply|battery|hdd|hard\s*drive|expansion\s*pak|rumble\s*pak|link\s*cable|light\s*gun|zapper|balance\s*board)\b/i;
+const CONSOLE = /\b(console|system)\b/i;
+/** Names that are always a console, whatever else the listing says. */
+const HARDWARE_MODEL = /\bswitch\s*(lite|oled)\b|\b(new\s*)?[23]ds\s*xl\b|\b2ds\b|\bsteam\s*deck\b|\bgame\s*boy\s*(advance\s*)?sp\b/i;
+const HANDHELD = /switch\s*lite|3ds|\bds\b|game\s*boy|psp|vita|steam\s*deck|game\s*gear/i;
+
 /** Pattern, normalized marker. */
 const MARKERS: [RegExp, string][] = [
   [/\bsteel\s*book\b/i, 'Steelbook'],
@@ -122,10 +150,21 @@ export function parseProductTitle(raw: string): ParsedTitle {
   if (formats.includes('4k_uhd') && formats.includes('bluray_3d') === false) {
     formats = ['4k_uhd', ...formats.filter((f) => f !== '4k_uhd')];
   }
-  const musicFormats = formats.length ? [] : detect(MUSIC_FORMATS, s);
   const platformHit = PLATFORMS.find(([, re]) => re.test(s));
   const platform = platformHit?.[0] ?? null;
-  const comicFormats = formats.length || musicFormats.length || platformHit ? [] : detect(COMIC_FORMATS, s);
+  // Toys-to-life, card products and hardware come before games: "Nintendo Switch Pro Controller"
+  // names a platform, but is not a game.
+  const toyLine = TOY_LINES.find(([, re]) => re.test(s))?.[0] ?? null;
+  let kind: { type: MediaType; format: string } | null = null;
+  if (toyLine) kind = { type: 'toys', format: detect(TOY_FORMATS, s)[0] ?? 'figure' };
+  else if (SEALED_CARDS.test(s)) kind = { type: 'cards', format: 'sealed' };
+  // A console bundle mentions its controllers ("... Console with Neon Joy-Con"), so consoles go first.
+  else if ((platform && CONSOLE.test(s)) || HARDWARE_MODEL.test(s)) kind = { type: 'hardware', format: HANDHELD.test(s) ? 'handheld' : 'console' };
+  else if (platform && CONTROLLER.test(s)) kind = { type: 'hardware', format: 'controller' };
+  else if (platform && ACCESSORY.test(s)) kind = { type: 'hardware', format: 'accessory' };
+  if (kind) formats = [];
+  const musicFormats = formats.length || kind ? [] : detect(MUSIC_FORMATS, s);
+  const comicFormats = formats.length || musicFormats.length || platformHit || kind ? [] : detect(COMIC_FORMATS, s);
   const markers = [...new Set(detect(MARKERS, s))];
   const printing = s.match(PRINTING);
   if (printing && !formats.length) markers.push(`${ordinal(Number(printing[1]))} Printing`);
@@ -170,7 +209,9 @@ export function parseProductTitle(raw: string): ParsedTitle {
   for (const [re] of [...VIDEO_FORMATS, ...MUSIC_FORMATS, ...MARKERS]) title = title.replace(new RegExp(re.source, 'gi'), ' ');
   if (comicFormats.length) for (const [re] of COMIC_FORMATS) title = title.replace(new RegExp(re.source, 'gi'), ' ');
   title = title.replace(new RegExp(PRINTING.source, 'gi'), ' ');
-  if (platformHit) title = title.replace(new RegExp(platformHit[1].source, 'gi'), ' ');
+  // A console or controller keeps the platform in its name ("Nintendo Switch Pro Controller").
+  if (platformHit && kind?.type !== 'hardware') title = title.replace(new RegExp(platformHit[1].source, 'gi'), ' ');
+  if (kind?.type === 'toys') title = title.replace(/\bamiibo\b/gi, ' ');
   title = title
     .replace(/\bseasons?\s*\d+(\s*(-|–|to|&|and)\s*\d+)?/gi, ' ')
     .replace(/\b(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth)(?:\s+(?:and|&)\s+final)?\s*season\b/gi, ' ')
@@ -186,9 +227,16 @@ export function parseProductTitle(raw: string): ParsedTitle {
     if (platform) title = title.replace(/\s*\b(video\s*)?game\s*$/i, '').trim();
   }
   if (!title) title = s;
+  // "Link amiibo - The Legend of Zelda Series": the character, then the series.
+  let series: string | null = null;
+  if (kind?.type === 'toys') {
+    const m = /^(.+?)\s+[-–|]\s+(.+)$/.exec(title);
+    if (m) [title, series] = [m[1]!.trim(), m[2]!.replace(/\s+series$/i, '').trim()];
+  }
 
   let type: MediaType | null = null;
-  if (platform) type = 'game';
+  if (kind) type = kind.type;
+  else if (platform) type = 'game';
   // A CD or record is music even when the name mentions a series ("... TV Series Soundtrack CD").
   else if (musicFormats.length) type = 'music';
   else if (seasons.size || completeSeries || /\btv\s*series\b|\bfinal\s+season\b|\bmini-?series\b/i.test(s)) type = 'tv';
@@ -198,12 +246,14 @@ export function parseProductTitle(raw: string): ParsedTitle {
   return {
     title,
     year,
-    format: formats[0] ?? musicFormats[0] ?? comicFormats[0] ?? null,
+    format: kind?.format ?? formats[0] ?? musicFormats[0] ?? comicFormats[0] ?? null,
     formats: formats.length ? formats : musicFormats.length ? musicFormats : comicFormats,
     markers,
     seasons: [...seasons].sort((a, b) => a - b),
     completeSeries,
     platform,
+    toyLine,
+    series,
     type,
   };
 }

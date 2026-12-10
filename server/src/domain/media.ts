@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export const MEDIA_TYPES = ['movie', 'tv', 'music', 'book', 'manga', 'comic', 'game', 'other'] as const;
+export const MEDIA_TYPES = ['movie', 'tv', 'music', 'book', 'manga', 'comic', 'game', 'hardware', 'toys', 'cards', 'other'] as const;
 export const MediaType = z.enum(MEDIA_TYPES);
 export type MediaType = z.infer<typeof MediaType>;
 
@@ -17,6 +17,12 @@ export const FORMATS = {
   comic: ['single_issue', 'trade_paperback', 'hardcover', 'omnibus'],
   // For games the platform lives in details.platform; format is the physical medium.
   game: ['cartridge', 'disc', 'card', 'umd', 'digital_code', 'cassette', 'floppy', 'other'],
+  // Consoles and accessories; the platform they belong to is details.platform.
+  hardware: ['console', 'handheld', 'controller', 'accessory'],
+  // Toys-to-life: amiibo, Skylanders, Disney Infinity, Lego Dimensions, Starlink...
+  toys: ['figure', 'nfc_card', 'starter_pack', 'playset', 'other'],
+  // Trading cards: a single card, a graded slab, sealed product (booster box, deck...) or a lot.
+  cards: ['single', 'graded', 'sealed', 'lot'],
   other: null,
 } as const satisfies Record<MediaType, readonly string[] | null>;
 
@@ -123,6 +129,51 @@ export const EditionDetails = {
     .object({
       platform: z.string().min(1),
       includes: z.array(z.string()).optional(),
+    })
+    .strict(),
+  hardware: z
+    .object({
+      platform: z.string().optional(),
+      model: z.string().optional(),
+      color: z.string().optional(),
+      storage: z.string().optional(),
+      includes: z.array(z.string()).optional(),
+    })
+    .strict(),
+  toys: z
+    .object({
+      /** Product line: "amiibo", "Skylanders", "Disney Infinity", "Lego Dimensions"... */
+      line: z.string().optional(),
+      /** Series within the line, e.g. "Super Smash Bros." or "Skylanders Giants". */
+      series: z.string().optional(),
+      character: z.string().optional(),
+      variant: z.string().optional(),
+      platform: z.string().optional(),
+      /** Source id, e.g. an amiibo's 16-digit hex id. */
+      amiiboId: z.string().optional(),
+    })
+    .strict(),
+  cards: z
+    .object({
+      /** "Pokémon", "Magic: The Gathering", "Yu-Gi-Oh!", "Baseball"... */
+      game: z.string().optional(),
+      set: z.string().optional(),
+      setCode: z.string().optional(),
+      number: z.string().optional(),
+      rarity: z.string().optional(),
+      /** Holo, reverse holo, foil, 1st edition, parallel... */
+      variant: z.string().optional(),
+      language: z.string().optional(),
+      /** Sports cards. */
+      player: z.string().optional(),
+      team: z.string().optional(),
+      manufacturer: z.string().optional(),
+      /** Graded slabs. */
+      grader: z.string().optional(),
+      grade: z.string().optional(),
+      certNumber: z.string().optional(),
+      /** Sealed product: booster box, pack, elite trainer box, deck... */
+      sealedType: z.string().optional(),
     })
     .strict(),
   other: z.record(z.string(), z.unknown()),

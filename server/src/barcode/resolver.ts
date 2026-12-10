@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { Db } from '../db/index.js';
 import { barcodeMatches, editions, works } from '../db/schema.js';
 import { FORMATS, MediaType } from '../domain/media.js';
+import { amiibo } from '../providers/amiibo.js';
 import { discogs, homeRegion, isHomeCountry } from '../providers/discogs.js';
 import { googlebooks } from '../providers/googlebooks.js';
 import { igdb } from '../providers/igdb.js';
@@ -264,6 +265,26 @@ function editionFromParsed(parsed: ParsedTitle, type: MediaType, run: Run) {
     if (parsed.completeSeries) markerFlags.completeSeries = true;
   }
   const editionName = parsed.markers.filter((m) => m !== 'Complete Series').join(', ') || null;
+  if (type === 'hardware' || type === 'toys' || type === 'cards') {
+    const allowed = FORMATS[type] as readonly string[];
+    const details: Record<string, unknown> =
+      type === 'hardware'
+        ? { ...(parsed.platform ? { platform: parsed.platform } : {}) }
+        : type === 'toys'
+          ? {
+              ...(parsed.toyLine ? { line: parsed.toyLine } : {}),
+              ...(parsed.series ? { series: parsed.series } : {}),
+              ...(parsed.platform ? { platform: parsed.platform } : {}),
+            }
+          : {};
+    return {
+      format: parsed.format && allowed.includes(parsed.format) ? parsed.format : type === 'cards' ? 'sealed' : undefined,
+      barcode: run.info.normalized,
+      region: run.info.regionHint,
+      editionName,
+      details,
+    };
+  }
   if (type === 'game') {
     return {
       format: gameFormatForPlatform(parsed.platform),
@@ -438,6 +459,7 @@ async function upcChain(run: Run, code: string, hint: MediaType | undefined) {
   }
 
   if (type === 'comic' && isCollected(parsed.format) && (await collectedComicChain(run, parsed, edition))) return;
+  if (type === 'toys' && parsed.toyLine === 'amiibo' && (await amiiboChain(run, parsed, edition))) return;
 
   // No metadata match: offer the parsed product name as a pre-filled starting point.
   run.matches.push({
@@ -452,6 +474,49 @@ async function upcChain(run: Run, code: string, hint: MediaType | undefined) {
       edition: { ...edition, coverUrl: product.imageUrl },
     },
   });
+}
+
+/**
+ * An amiibo's retail name ("Link amiibo - The Legend of Zelda Series") names the figure and its
+ * series. AmiiboAPI lists every amiibo with its image: the one whose name and series fit is
+ * offered, keeping the scanned barcode and the package's format (figure or card).
+ */
+async function amiiboChain(run: Run, parsed: ParsedTitle, edition: ReturnType<typeof editionFromParsed>): Promise<boolean> {
+  if (!run.enabled(amiibo)) return false;
+  const found = await run.try(amiibo.id, () => amiibo.search!(run.deps.ctx, parsed.title, { type: 'toys', limit: 20 }), []);
+  const series = parsed.series ? normalizeTitle(parsed.series) : null;
+  const scored = found
+    .map((c) => {
+      const sim = titleSimilarity(parsed.title, c.work.title);
+      const s = normalizeTitle(String(c.edition?.details?.series ?? ''));
+      const sameSeries = !!series && !!s && (s.includes(series) || series.includes(s));
+      const sameKind = !edition.format || c.edition?.format === edition.format;
+      return { c, score: sim + (sameSeries ? 0.15 : 0) + (sameKind ? 0.05 : 0) };
+    })
+    .filter((x) => titleSimilarity(parsed.title, x.c.work.title) >= 0.8)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 5);
+  if (!scored.length) return false;
+  const top = scored[0]!;
+  const unique = scored.length === 1 || top.score - scored[1]!.score >= 0.1;
+  for (const { c } of scored) {
+    run.matches.push({
+      source: amiibo.id,
+      confidence: c === top.c && unique ? 0.85 : 0.6,
+      editionId: null,
+      candidate: {
+        ...c,
+        edition: {
+          ...(c.edition ?? {}),
+          barcode: edition.barcode,
+          format: edition.format ?? c.edition?.format,
+          // AmiiboAPI's series and character win over the ones read from the package name.
+          details: { ...(edition.details as Record<string, unknown>), ...(c.edition?.details ?? {}) },
+        },
+      },
+    });
+  }
+  return true;
 }
 
 const STOP = new Set(['the', 'a', 'an', 'of', 'and', 'vol', 'volume']);
@@ -555,7 +620,7 @@ export async function resolveBarcode(deps: ResolverDeps, code: string, opts: Res
     } else if (type === 'movie' || type === 'tv') {
       await blurayChain(run, info.normalized);
       if (!run.matches.length) await upcChain(run, info.normalized, type);
-    } else if (type === 'game' || type === 'comic' || type === 'other') {
+    } else if (type === 'game' || type === 'comic' || type === 'hardware' || type === 'toys' || type === 'cards' || type === 'other') {
       await upcChain(run, info.normalized, type);
     } else if (!type) {
       // Unknown type: music sources answer barcode queries directly, so try them first.

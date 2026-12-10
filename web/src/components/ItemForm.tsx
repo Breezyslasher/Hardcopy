@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api, type Candidate, errorMessage, type MediaType, unwrap } from '../api/client';
-import { MEDIA_TYPES, formatLabel, sourceLabel } from '../lib/labels';
+import { DETAIL_FIELDS, MEDIA_TYPES, applyDetailText, detailText, formatLabel, sourceLabel } from '../lib/labels';
+import { DetailFields } from './DetailFields';
 import { useEnums } from '../lib/useEnums';
 import { type CopyState, FullCopyFields, QuickCopyFields, copyBody, emptyCopy } from './CopyFields';
 import { Badge, Button, EditionCover, ErrorText, Field, Input, Select } from './ui';
@@ -86,6 +87,10 @@ export function ItemForm({ candidate, editionId, barcode, source, confidence, ex
     steelbook: det.steelbook === true,
     slipcover: det.slipcover === true,
   });
+  // Type-specific fields of the newer types (consoles, toys-to-life, cards), as text.
+  const [extra, setExtra] = useState<Record<string, string>>(() =>
+    Object.fromEntries((['hardware', 'toys', 'cards'] as MediaType[]).flatMap((t) => Object.entries(detailText(t, det)))),
+  );
   const [copy, setCopy] = useState<CopyState>(emptyCopy);
   const [addCopy, setAddCopy] = useState(true);
 
@@ -104,8 +109,8 @@ export function ItemForm({ candidate, editionId, barcode, source, confidence, ex
         );
       }
       // Keep details the form does not edit (track lists, page counts...), override the ones it does.
-      const details: Record<string, unknown> = { ...det };
       const t = work.type;
+      const details: Record<string, unknown> = DETAIL_FIELDS[t] ? applyDetailText(t, edition.format, det, extra) : { ...det };
       if (t === 'game') details.platform = edition.platform.trim();
       if (t === 'movie' || t === 'tv') {
         if (edition.steelbook) details.steelbook = true;
@@ -203,7 +208,9 @@ export function ItemForm({ candidate, editionId, barcode, source, confidence, ex
             {[work.year, listOf(work.creators).slice(0, 2).join(', ')].filter(Boolean).join(' · ')}
           </p>
           <p className="text-sm text-neutral-300">
-            {[formatLabel(edition.format), edition.editionName, edition.platform, edition.region && `Region ${edition.region}`].filter(Boolean).join(' · ')}
+            {[formatLabel(edition.format), edition.editionName, work.type === 'game' ? edition.platform : extra.platform, edition.region && `Region ${edition.region}`]
+              .filter(Boolean)
+              .join(' · ')}
           </p>
           {edition.barcode && <p className="font-mono text-xs text-neutral-500">{edition.barcode}</p>}
         </div>
@@ -247,7 +254,10 @@ export function ItemForm({ candidate, editionId, barcode, source, confidence, ex
             <Field label="Year">
               <Input inputMode="numeric" value={work.year} onChange={(e) => setW('year', e.target.value)} />
             </Field>
-            <Field label={work.type === 'music' ? 'Artists' : work.type === 'game' ? 'Developers' : 'Creators'} hint="Comma-separated">
+            <Field
+              label={work.type === 'music' ? 'Artists' : work.type === 'game' ? 'Developers' : work.type === 'cards' ? 'Artists' : 'Creators'}
+              hint="Comma-separated"
+            >
               <Input value={work.creators} onChange={(e) => setW('creators', e.target.value)} />
             </Field>
             {work.type === 'game' && (
@@ -255,13 +265,14 @@ export function ItemForm({ candidate, editionId, barcode, source, confidence, ex
                 <Input value={edition.platform} onChange={(e) => setE('platform', e.target.value)} aria-invalid={missingPlatform} placeholder="e.g. Nintendo Switch" />
               </Field>
             )}
+            <DetailFields type={work.type} format={edition.format} value={extra} onChange={setExtra} />
             <Field label="Edition name" hint="e.g. Steelbook, Criterion, 1st pressing">
               <Input value={edition.editionName} onChange={(e) => setE('editionName', e.target.value)} />
             </Field>
             <Field label="Region">
               <Input value={edition.region} onChange={(e) => setE('region', e.target.value)} />
             </Field>
-            <Field label={work.type === 'music' ? 'Label' : work.type === 'movie' || work.type === 'tv' ? 'Studio' : 'Publisher'}>
+            <Field label={work.type === 'music' ? 'Label' : work.type === 'movie' || work.type === 'tv' ? 'Studio' : work.type === 'hardware' || work.type === 'toys' ? 'Maker' : 'Publisher'}>
               <Input value={edition.publisher} onChange={(e) => setE('publisher', e.target.value)} />
             </Field>
             <Field label="Release date" hint="YYYY, YYYY-MM or YYYY-MM-DD">
