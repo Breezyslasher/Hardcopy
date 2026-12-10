@@ -81,6 +81,15 @@ See [providers.md](providers.md) for the resolution chain.
   barcode up remotely and moves editions whose title names a different volume
   to that volume's own title. Open Library gives a whole series one work id,
   so volumes saved before this was handled may share a title.
+- `GET /maintenance/type-repairs` lists movies and TV shows filed under the
+  wrong type, from their titles: season sets and numbered sets ("Set 17",
+  "Box Set 3", "Episodes 1-26") saved as movies, and film collections saved
+  as TV. It changes nothing. `POST /maintenance/type-repairs` with `workIds`
+  fixes the chosen ones: a set is renamed to the show, its editions (with
+  copies, values and barcode matches) move onto the show when it is already in
+  the catalog, the set name becomes the edition name and the set cover stays
+  on the edition. With TMDB set up, each fixed title is matched there once.
+  Settings > Repair drives both.
 
 - `GET /covers?url=…` returns a cover image, downloaded once from known cover
   sources (Open Library, Google Books, TMDB, Discogs, Cover Art Archive, IGDB,

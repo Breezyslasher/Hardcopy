@@ -142,6 +142,10 @@ function detect<T>(table: [RegExp, T][], s: string): T[] {
   return table.filter(([re]) => re.test(s)).map(([, v]) => v);
 }
 
+/** Titles of multi-film sets: "A / B", sagas, trilogies, "Double Feature", "4-Movie Collection". */
+export const MOVIE_SET =
+  /\s\/\s|\bsaga\b|\b(tri|quadri|penta|hexa|septa|octa)logy\b|\b(double|triple)\s+feature\b|\b(\d+|two|three|four|five|six|seven|eight|nine)[\s-]*(movie|film)s?\b|\b(movie|film)\s+(collection|set)\b|\bgift\s+set\b/i;
+
 /** A numbered set of a show: "Set 17", "Box Set 3", "Collection 2", "Episodes 206-218". */
 const NUMBERED_SET =
   /\b(?:box\s+)?set\s*\d{1,3}\b(?!\s*-?\s*(?:disc|dvd|blu|movie|film))|\bcollection\s+\d{1,3}\b(?!\s*-?\s*(?:disc|dvd|blu|movie|film))|\bepisodes?\s+\d{1,4}\s*(?:-|–|to)\s*\d{1,4}\b/gi;

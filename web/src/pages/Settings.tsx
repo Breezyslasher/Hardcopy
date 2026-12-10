@@ -3,6 +3,7 @@ import { type FormEvent, type ReactNode, useState } from 'react';
 import { api, errorMessage, unwrap } from '../api/client';
 import { Badge, Button, Card, ErrorText, Field, Input, Spinner, useToast } from '../components/ui';
 import { useMe } from '../lib/auth';
+import { typeLabel } from '../lib/labels';
 
 function Section({ title, children, description }: { title: string; description?: ReactNode; children: ReactNode }) {
   return (
@@ -31,6 +32,95 @@ function ExportSection() {
           Download CSV
         </a>
       </div>
+    </Section>
+  );
+}
+
+function RepairSection() {
+  const qc = useQueryClient();
+  const toast = useToast();
+  const [checked, setChecked] = useState(false);
+  const [skip, setSkip] = useState<Set<number>>(new Set());
+  const list = useQuery({
+    queryKey: ['type-repairs'],
+    queryFn: () => unwrap(api.GET('/api/v1/maintenance/type-repairs')),
+    enabled: checked,
+  });
+  const fix = useMutation({
+    mutationFn: (workIds: number[]) => unwrap(api.POST('/api/v1/maintenance/type-repairs', { body: { workIds } })),
+    onSuccess: (r) => {
+      toast(`Fixed ${r.fixed.length} item${r.fixed.length === 1 ? '' : 's'}`);
+      setSkip(new Set());
+      void qc.invalidateQueries();
+    },
+  });
+  const items = list.data?.items ?? [];
+  const chosen = items.filter((r) => !skip.has(r.workId)).map((r) => r.workId);
+  const titleOf = (id: number | null) => (id === null ? null : items.find((r) => r.workId === id)?.newTitle);
+  return (
+    <Section
+      title="Repair"
+      description="Finds movies and TV shows filed under the wrong type: season sets and numbered sets (“Naruto Shippuden: Set 17”) saved as movies, and film collections saved as TV. Nothing changes until you press Fix."
+    >
+      {!checked ? (
+        <Button variant="secondary" onClick={() => setChecked(true)}>
+          Check for misfiled items
+        </Button>
+      ) : list.isPending ? (
+        <Spinner />
+      ) : list.isError ? (
+        <ErrorText>{errorMessage(list.error)}</ErrorText>
+      ) : !items.length ? (
+        <div className="flex items-center gap-3 text-sm text-neutral-400">
+          Nothing to fix.
+          <Button variant="ghost" onClick={() => void list.refetch()}>
+            Check again
+          </Button>
+        </div>
+      ) : (
+        <>
+          <ul className="divide-y divide-neutral-800">
+            {items.map((r) => {
+              const joins = r.joinsWorkId !== null ? (titleOf(r.joinsWorkId) ?? r.newTitle) : null;
+              return (
+                <li key={r.workId} className="py-2 text-sm">
+                  <label className="flex items-start gap-3">
+                    <input
+                      type="checkbox"
+                      className="mt-1"
+                      checked={!skip.has(r.workId)}
+                      onChange={(e) => {
+                        const next = new Set(skip);
+                        if (e.target.checked) next.delete(r.workId);
+                        else next.add(r.workId);
+                        setSkip(next);
+                      }}
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="font-medium">{r.title}</span>
+                      <span className="block text-xs text-neutral-400">
+                        {typeLabel(r.from)} → {typeLabel(r.to)}
+                        {r.newTitle !== r.title && ` as “${r.newTitle}”`}
+                        {r.editionName && `, edition “${r.editionName}”`}
+                        {joins && ` · grouped with ${joins}`} · {r.reason}
+                      </span>
+                    </span>
+                  </label>
+                </li>
+              );
+            })}
+          </ul>
+          {fix.error && <ErrorText>{errorMessage(fix.error)}</ErrorText>}
+          <div className="flex gap-2">
+            <Button disabled={!chosen.length || fix.isPending} onClick={() => fix.mutate(chosen)}>
+              {fix.isPending ? 'Fixing…' : `Fix ${chosen.length} item${chosen.length === 1 ? '' : 's'}`}
+            </Button>
+            <Button variant="ghost" onClick={() => void list.refetch()}>
+              Check again
+            </Button>
+          </div>
+        </>
+      )}
     </Section>
   );
 }
@@ -412,6 +502,7 @@ export function SettingsPage() {
       <MetadataKeys s={s.data} admin={me.isAdmin} />
       <Unofficial s={s.data} admin={me.isAdmin} />
       <ExportSection />
+      <RepairSection />
       <Tokens />
       {me.isAdmin && <Users />}
       <Account />

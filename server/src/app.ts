@@ -30,6 +30,7 @@ import { lookupRoutes } from './routes/lookup.js';
 import { valueRoutes } from './routes/values.js';
 import { exportRoutes } from './routes/export.js';
 import { coverRoutes } from './routes/covers.js';
+import { maintenanceRoutes } from './routes/maintenance.js';
 import { type FetchLike, HttpClient } from './providers/http.js';
 import { settlePricing } from './pricing/index.js';
 
@@ -154,6 +155,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
       await typed.register(valueRoutes);
       await typed.register(exportRoutes);
       await typed.register(coverRoutes);
+      await typed.register(maintenanceRoutes);
       api.setNotFoundHandler((request, reply) =>
         reply.code(404).send({ error: 'not_found', message: `No route ${request.method} ${request.url}` }),
       );
