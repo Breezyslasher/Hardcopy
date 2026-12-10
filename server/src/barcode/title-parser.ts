@@ -142,6 +142,10 @@ function detect<T>(table: [RegExp, T][], s: string): T[] {
   return table.filter(([re]) => re.test(s)).map(([, v]) => v);
 }
 
+/** A numbered set of a show: "Set 17", "Box Set 3", "Collection 2", "Episodes 206-218". */
+const NUMBERED_SET =
+  /\b(?:box\s+)?set\s*\d{1,3}\b(?!\s*-?\s*(?:disc|dvd|blu|movie|film))|\bcollection\s+\d{1,3}\b(?!\s*-?\s*(?:disc|dvd|blu|movie|film))|\bepisodes?\s+\d{1,4}\s*(?:-|–|to)\s*\d{1,4}\b/gi;
+
 export function parseProductTitle(raw: string): ParsedTitle {
   const s = raw.replace(RETAIL_NOISE, ' ').replace(/\s+/g, ' ').trim();
 
@@ -182,6 +186,9 @@ export function parseProductTitle(raw: string): ParsedTitle {
   // Some shows number their seasons as books ("Avatar: ... The Complete Book 1 Collection").
   for (const m of s.matchAll(/\bcomplete\s+book\s*(\d{1,2})\b/gi)) seasons.add(Number(m[1]));
   const completeSeries = /\bcomplete\s*(series|collection)\b/i.test(s);
+  // Anime and long-running shows are sold as numbered sets ("Naruto Shippuden: Set 17",
+  // "Box Set 3", "Collection 2") or by episode range ("Episodes 206-218").
+  const numberedSet = new RegExp(NUMBERED_SET.source, 'i').test(s);
 
   // Title: text before the first bracket, cut at a separator when the rest is package info.
   // Cut from the last separator back while what follows is package info, so a name with its
@@ -197,6 +204,7 @@ export function parseProductTitle(raw: string): ParsedTitle {
       detect(MUSIC_FORMATS, rest).length > 0 ||
       PLATFORMS.some(([, re]) => re.test(rest)) ||
       /\bseasons?\b|\bcomplete\b|\bmini-?series\b|\bfinal\s+season\b/i.test(rest) ||
+      new RegExp(NUMBERED_SET.source, 'i').test(rest) ||
       detect(MARKERS, rest).length > 0;
     if (!restIsPackaging) break;
     title = title.slice(0, sep.index);
@@ -206,6 +214,7 @@ export function parseProductTitle(raw: string): ParsedTitle {
     s.match(/[([]\s*(19\d\d|20\d\d)\s*[)\]]/) ?? s.slice(title.length).match(/\b(19[3-9]\d|20[0-4]\d)\b/);
   const year = yearMatch ? Number(yearMatch[1]) : null;
 
+  title = title.replace(NUMBERED_SET, ' ');
   for (const [re] of [...VIDEO_FORMATS, ...MUSIC_FORMATS, ...MARKERS]) title = title.replace(new RegExp(re.source, 'gi'), ' ');
   if (comicFormats.length) for (const [re] of COMIC_FORMATS) title = title.replace(new RegExp(re.source, 'gi'), ' ');
   title = title.replace(new RegExp(PRINTING.source, 'gi'), ' ');
@@ -239,7 +248,7 @@ export function parseProductTitle(raw: string): ParsedTitle {
   else if (platform) type = 'game';
   // A CD or record is music even when the name mentions a series ("... TV Series Soundtrack CD").
   else if (musicFormats.length) type = 'music';
-  else if (seasons.size || completeSeries || /\btv\s*series\b|\bfinal\s+season\b|\bmini-?series\b/i.test(s)) type = 'tv';
+  else if (seasons.size || completeSeries || numberedSet || /\btv\s*series\b|\bfinal\s+season\b|\bmini-?series\b/i.test(s)) type = 'tv';
   else if (formats.length) type = 'movie';
   else if (comicFormats.length) type = 'comic';
 
