@@ -1,6 +1,7 @@
 import type { Candidate } from '../../types.js';
 import { compact, ids } from '../../types.js';
 import type { BlurayItem, BlurayProduct, BlurayRelease, Num } from './types.js';
+import { MOVIE_SET } from '../../../barcode/title-parser.js';
 
 /** A number from the API, which sends most of them as strings. */
 function num(v: Num | undefined | null): number | null {
@@ -156,10 +157,6 @@ export function mapProductDetail(product: BlurayProduct): BlurayRelease {
   }
   return r;
 }
-
-/** Titles of multi-film sets: "A / B", sagas, trilogies, "Double Feature", "4-Movie Collection". */
-const MOVIE_SET =
-  /\s\/\s|\bsaga\b|\b(tri|quadri|penta|hexa|septa|octa)logy\b|\b(double|triple)\s+feature\b|\b(\d+|two|three|four|five|six|seven|eight|nine)[\s-]*(movie|film)s?\b|\b(movie|film)\s+(collection|set)\b|\bgift\s+set\b/i;
 
 /** Edition data comes from Blu-ray.com; the work is later enriched from TMDB when possible. */
 export function toCandidate(r: BlurayRelease): Candidate {

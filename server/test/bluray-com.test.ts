@@ -327,6 +327,19 @@ describe('blu-ray.com provider', () => {
     });
   });
 
+  it('files a numbered anime set ("Set 17") as TV under the show name', async () => {
+    const item = { categoryid: '21', pid: '7950', title: 'Test Anime: Set 17', countrycode: 'US', year: '2011' };
+    await start([{ match: ['querygtin.php'], body: { result: 'querygtin', version: '0.1', items: [item] } }], {
+      blurayComEnabled: true,
+      blurayComSecret: SECRET,
+    });
+    const r = (await c.req('GET', '/barcode/085391163957')).json();
+    expect(r.matches[0].candidate).toMatchObject({
+      work: { type: 'tv', title: 'Test Anime' },
+      edition: { format: 'dvd', editionName: 'Set 17' },
+    });
+  });
+
   it('opens a pasted Blu-ray.com link through product detail', async () => {
     // Shape of a live products/get.php answer for a TV season on DVD (values made up).
     await start(

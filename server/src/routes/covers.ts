@@ -20,6 +20,11 @@ export const COVER_HOSTS = [
   'metron.cloud',
   'static-bluray.com',
   'blu-ray.com',
+  'cards.scryfall.io',
+  'images.pokemontcg.io',
+  'images.scrydex.com', // Pokémon TCG API images
+  'images.ygoprodeck.com',
+  'raw.githubusercontent.com', // AmiiboAPI images
 ];
 
 const MAX_BYTES = 10 * 1024 * 1024;

@@ -731,6 +731,7 @@ export interface paths {
                         igdbClientSecret?: string | null;
                         googleBooksApiKey?: string | null;
                         metronToken?: string | null;
+                        pokemonTcgApiKey?: string | null;
                         pricechartingToken?: string | null;
                         ebayClientId?: string | null;
                         ebayClientSecret?: string | null;
@@ -783,7 +784,7 @@ export interface paths {
                     order?: "asc" | "desc";
                     sort?: "title" | "year" | "createdAt" | "updatedAt";
                     /** @description Filter by media type(s), comma-separated */
-                    type?: ("movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "other")[];
+                    type?: ("movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "hardware" | "toys" | "cards" | "other")[];
                     /** @description Title contains */
                     q?: string;
                     year?: number;
@@ -823,7 +824,7 @@ export interface paths {
                 content: {
                     "application/json": {
                         /** @enum {string} */
-                        type: "movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "other";
+                        type: "movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "hardware" | "toys" | "cards" | "other";
                         title: string;
                         year?: number | null;
                         creators?: string[];
@@ -955,7 +956,7 @@ export interface paths {
                 content: {
                     "application/json": {
                         /** @enum {string} */
-                        type?: "movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "other";
+                        type?: "movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "hardware" | "toys" | "cards" | "other";
                         title?: string;
                         year?: number | null;
                         creators?: string[];
@@ -1086,7 +1087,7 @@ export interface paths {
                     order?: "asc" | "desc";
                     sort?: "createdAt" | "updatedAt" | "releaseDate" | "title" | "format";
                     workId?: number;
-                    type?: ("movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "other")[];
+                    type?: ("movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "hardware" | "toys" | "cards" | "other")[];
                     format?: string[];
                     /** @description Exact barcode (normalized) */
                     barcode?: string;
@@ -1409,7 +1410,7 @@ export interface paths {
                     pageSize?: number;
                     order?: "asc" | "desc";
                     sort?: "title" | "createdAt" | "updatedAt" | "purchaseDate" | "purchasePrice" | "year" | "value";
-                    type?: ("movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "other")[];
+                    type?: ("movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "hardware" | "toys" | "cards" | "other")[];
                     format?: string[];
                     editionId?: number;
                     workId?: number;
@@ -1989,7 +1990,7 @@ export interface paths {
             parameters: {
                 query: {
                     q: string;
-                    type?: "movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "other";
+                    type?: "movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "hardware" | "toys" | "cards" | "other";
                     provider?: string;
                     year?: number;
                     /** @description Game platform hint */
@@ -2110,7 +2111,7 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
-                    type?: "movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "other";
+                    type?: "movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "hardware" | "toys" | "cards" | "other";
                     /** @description Comic issue number, when issueNeeded was true */
                     issue?: string;
                 };
@@ -2288,7 +2289,7 @@ export interface paths {
                         /** @description Or create one (reused if a work of the same type shares an external ID) */
                         work?: {
                             /** @enum {string} */
-                            type: "movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "other";
+                            type: "movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "hardware" | "toys" | "cards" | "other";
                             title: string;
                             year?: number | null;
                             creators?: string[];
@@ -2823,6 +2824,84 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/maintenance/type-repairs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List movies and TV shows filed under the wrong type
+         * @description Dry run. Finds season sets and numbered sets ("Set 17", "Box Set 3", "Episodes 1-26") saved as movies, and multi-film sets saved as TV, from their titles. Changes nothing and makes no remote calls.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: components["schemas"]["TypeRepair"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Fix the chosen works from the type-repair list
+         * @description Changes each work to its proper type. A season set is renamed to the show and its editions (with copies, values and barcode matches) move onto the show when it is already in the catalog; the set name becomes the edition name and the set cover stays on the edition. With TMDB set up, each fixed title is matched there once. Works no longer in the list are skipped.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        workIds: number[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            fixed: {
+                                workId: number;
+                                targetWorkId: number;
+                                title: string;
+                                /** @enum {string} */
+                                type: "movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "hardware" | "toys" | "cards" | "other";
+                            }[];
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2877,7 +2956,7 @@ export interface components {
             url?: string | null;
             work: {
                 /** @enum {string} */
-                type: "movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "other";
+                type: "movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "hardware" | "toys" | "cards" | "other";
                 title: string;
                 year?: number | null;
                 creators?: string[];
@@ -2937,7 +3016,7 @@ export interface components {
                 markers: string[];
                 seasons: number[];
                 platform: string | null;
-                type: ("movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "other") | null;
+                type: ("movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "hardware" | "toys" | "cards" | "other") | null;
             } | null;
             sourcesTried: string[];
             errors: {
@@ -2993,7 +3072,7 @@ export interface components {
         WorkInput: {
             id: number;
             /** @enum {string} */
-            type: "movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "other";
+            type: "movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "hardware" | "toys" | "cards" | "other";
             title: string;
             year: number | null;
             creators: string[];
@@ -3058,7 +3137,7 @@ export interface components {
         MetadataProviderInput: {
             id: string;
             name: string;
-            mediaTypes: ("movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "other")[];
+            mediaTypes: ("movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "hardware" | "toys" | "cards" | "other")[];
             /** @description False when required credentials are not configured */
             enabled: boolean;
             /** @description Unofficial providers are opt-in and may break */
@@ -3108,6 +3187,25 @@ export interface components {
                 /** @description Current value in the default currency */
                 valueCents: number;
             }[];
+        };
+        TypeRepairInput: {
+            workId: number;
+            title: string;
+            /** @enum {string} */
+            from: "movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "hardware" | "toys" | "cards" | "other";
+            /** @enum {string} */
+            to: "movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "hardware" | "toys" | "cards" | "other";
+            /** @description The work's title after the fix (a season set takes the show's name) */
+            newTitle: string;
+            /** @description Edition name taken from the old title, used when the edition has none */
+            editionName: string | null;
+            seasons: number[];
+            completeSeries: boolean;
+            reason: string;
+            editions: number;
+            copies: number;
+            /** @description An existing work (or another fixed one) it is grouped onto */
+            joinsWorkId: number | null;
         };
         JsonExportInput: {
             /** @constant */
@@ -3189,7 +3287,7 @@ export interface components {
             url?: string | null;
             work: {
                 /** @enum {string} */
-                type: "movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "other";
+                type: "movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "hardware" | "toys" | "cards" | "other";
                 title: string;
                 year?: number | null;
                 creators?: string[];
@@ -3249,7 +3347,7 @@ export interface components {
                 markers: string[];
                 seasons: number[];
                 platform: string | null;
-                type: ("movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "other") | null;
+                type: ("movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "hardware" | "toys" | "cards" | "other") | null;
             } | null;
             sourcesTried: string[];
             errors: {
@@ -3305,7 +3403,7 @@ export interface components {
         Work: {
             id: number;
             /** @enum {string} */
-            type: "movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "other";
+            type: "movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "hardware" | "toys" | "cards" | "other";
             title: string;
             year: number | null;
             creators: string[];
@@ -3370,7 +3468,7 @@ export interface components {
         MetadataProvider: {
             id: string;
             name: string;
-            mediaTypes: ("movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "other")[];
+            mediaTypes: ("movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "hardware" | "toys" | "cards" | "other")[];
             /** @description False when required credentials are not configured */
             enabled: boolean;
             /** @description Unofficial providers are opt-in and may break */
@@ -3420,6 +3518,25 @@ export interface components {
                 /** @description Current value in the default currency */
                 valueCents: number;
             }[];
+        };
+        TypeRepair: {
+            workId: number;
+            title: string;
+            /** @enum {string} */
+            from: "movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "hardware" | "toys" | "cards" | "other";
+            /** @enum {string} */
+            to: "movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "hardware" | "toys" | "cards" | "other";
+            /** @description The work's title after the fix (a season set takes the show's name) */
+            newTitle: string;
+            /** @description Edition name taken from the old title, used when the edition has none */
+            editionName: string | null;
+            seasons: number[];
+            completeSeries: boolean;
+            reason: string;
+            editions: number;
+            copies: number;
+            /** @description An existing work (or another fixed one) it is grouped onto */
+            joinsWorkId: number | null;
         };
         JsonExport: {
             /** @constant */

@@ -76,7 +76,12 @@ export function AddPage() {
           Search
         </Button>
       </form>
-      {providers.isSuccess && !available.length && (
+      {providers.isSuccess && !available.length && !providers.data.some((p) => p.mediaTypes.includes(type)) && (
+        <p className="text-sm text-neutral-400">
+          There is no online source for this type: enter it manually, or scan its barcode to fill in the name.
+        </p>
+      )}
+      {providers.isSuccess && !available.length && providers.data.some((p) => p.mediaTypes.includes(type)) && (
         <p className="text-sm text-neutral-400">
           No metadata source is set up for this type.{' '}
           <Link to="/settings" className="text-accent underline">
@@ -111,7 +116,7 @@ export function AddPage() {
                   {[c.work.year, (c.work.creators ?? []).slice(0, 2).join(', ')].filter(Boolean).join(' · ')}
                 </div>
                 <div className="truncate text-xs text-neutral-500">
-                  {[formatLabel(c.edition?.format), c.edition?.publisher, c.edition?.catalogNumber].filter(Boolean).join(' · ')}
+                  {[formatLabel(c.edition?.format), c.edition?.editionName, c.edition?.publisher, c.edition?.catalogNumber].filter(Boolean).join(' · ')}
                 </div>
               </div>
               <Badge>{sourceLabel(c.source)}</Badge>

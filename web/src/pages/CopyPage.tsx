@@ -4,7 +4,8 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { api, type Copy, errorMessage, unwrap } from '../api/client';
 import { type CopyState, FullCopyFields, copyBody } from '../components/CopyFields';
 import { Badge, Button, Card, EditionCover, ErrorText, Field, Input, Select, Spinner, useToast } from '../components/ui';
-import { MEDIA_TYPES, completenessLabel, conditionLabel, formatLabel, money, typeLabel } from '../lib/labels';
+import { DETAIL_FIELDS, MEDIA_TYPES, applyDetailText, completenessLabel, conditionLabel, detailText, formatLabel, money, typeLabel } from '../lib/labels';
+import { DetailFields } from '../components/DetailFields';
 import { useCollections } from '../lib/collections';
 import { ValueCard } from '../components/ValueCard';
 import { useEnums } from '../lib/useEnums';
@@ -77,6 +78,10 @@ function EditEdition({ copy, onDone }: { copy: Copy; onDone: () => void }) {
     barcode: e.barcode ?? '',
     coverUrl: e.coverUrl ?? '',
   });
+  // Type-specific fields (consoles, toys-to-life, cards) for whichever of those types is chosen.
+  const [extra, setExtra] = useState<Record<string, string>>(() =>
+    Object.fromEntries((['hardware', 'toys', 'cards'] as const).flatMap((t) => Object.entries(detailText(t, e.details as Record<string, unknown>)))),
+  );
   // Split this edition off into a title of its own (e.g. a volume filed under another volume).
   const [split, setSplit] = useState(false);
   // How many editions share this title: renaming the title renames it for all of them.
@@ -127,6 +132,10 @@ function EditEdition({ copy, onDone }: { copy: Copy; onDone: () => void }) {
           body: {
             ...(workId ? { workId } : {}),
             format: s.format,
+            // A type change converts the details on the server first; only the newer types' fields are sent from here.
+            ...(DETAIL_FIELDS[s.type]
+              ? { details: applyDetailText(s.type, s.format, s.type === w.type ? (e.details as Record<string, unknown>) : {}, extra) }
+              : {}),
             editionName: s.editionName.trim() || null,
             region: s.region.trim() || null,
             publisher: s.publisher.trim() || null,
@@ -207,6 +216,7 @@ function EditEdition({ copy, onDone }: { copy: Copy; onDone: () => void }) {
             <Input value={s.format} onChange={(ev) => set({ ...s, format: ev.target.value })} />
           )}
         </Field>
+        <DetailFields type={s.type} format={s.format} value={extra} onChange={setExtra} />
         {f('editionName', 'Edition name')}
         {f('region', 'Region')}
         {f('publisher', 'Publisher / label / studio')}
@@ -302,6 +312,9 @@ export function CopyPage() {
     ['TMDB', w.externalIds.tmdb && `https://www.themoviedb.org/${w.externalIds.tmdb}`],
     ['IGDB', w.externalIds.igdb && (w.metadata?.url as string | undefined)],
     ['Metron', w.externalIds.metron_issue && (w.metadata?.url as string | undefined)],
+    ['Scryfall', w.externalIds.scryfall && (w.metadata?.url as string | undefined)],
+    ['YGOPRODeck', w.externalIds.ygoprodeck && (w.metadata?.url as string | undefined)],
+    ['TCGplayer', w.externalIds.pokemontcg && (w.metadata?.url as string | undefined)],
   ];
   const links = linkDefs
     .filter((l): l is [string, string] => !!l[1])
@@ -392,7 +405,12 @@ export function CopyPage() {
           ) : (
             <dl>
               <Row label="Format">{formatLabel(e.format)}</Row>
-              <Row label="Platform">{d.platform as string}</Row>
+              {(DETAIL_FIELDS[w.type] ?? []).map((fd) => (
+                <Row key={fd.key} label={fd.label}>
+                  {Array.isArray(d[fd.key]) ? (d[fd.key] as string[]).join(', ') : (d[fd.key] as string | undefined)}
+                </Row>
+              ))}
+              {!DETAIL_FIELDS[w.type] && <Row label="Platform">{d.platform as string}</Row>}
               <Row label="Seasons">{Array.isArray(d.seasons) ? (d.seasons as number[]).join(', ') : null}</Row>
               <Row label="Region">{e.region}</Row>
               <Row label="Publisher / label">{e.publisher}</Row>
