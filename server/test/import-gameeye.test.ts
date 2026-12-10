@@ -95,6 +95,11 @@ describe('gameeye plan', () => {
 
   it('refuses a file that is not a GameEye export', () => {
     expect(() => planGameEye('Title,Artist\nA,B\n')).toThrow(/Not a GameEye export/);
+    // Rows imported before NES / SNES / Genesis names were mapped keep their key, so a re-import
+    // recognizes them (the platform shown is the mapped one).
+    const header = CSV.split('\n')[0];
+    const nes = planGameEye(`${header}\n"NES/Famicom","Games","Owned","Fake Plumber","United States of America","Official",?,?,?,"Aug 26, 2024","CIB","1","2","3","2","0.0","0.0",?,?,?,?,"","",?,\n`);
+    expect(nes.items[0]).toMatchObject({ platform: 'NES', key: 'game|NES/Famicom|fake plumber|official' });
   });
 });
 

@@ -78,6 +78,12 @@ const PLATFORM_NAMES: Record<string, string> = {
   'sega dreamcast': 'Dreamcast',
 };
 
+/**
+ * Names added after the first imports went out. The row key that recognizes an earlier import
+ * keeps the old name for these platforms, so re-importing a file does not add its rows again.
+ */
+const KEY_NAMES = new Set(['nes/famicom', 'snes/super famicom', 'sega genesis/mega drive']);
+
 export function platformName(raw: string): string | null {
   const s = raw.trim();
   if (!s || isMissing(s)) return null;
@@ -262,7 +268,8 @@ export function planGameEye(csv: string): GameEyePlan {
       };
     }
 
-    const key = [item.type, platform ?? rawPlatform, normalizeTitle(rawTitle), (r.ReleaseType ?? '').toLowerCase()].join('|');
+    const keyPlatform = KEY_NAMES.has(rawPlatform.trim().toLowerCase()) ? rawPlatform.trim() : (platform ?? rawPlatform);
+    const key = [item.type, keyPlatform, normalizeTitle(rawTitle), (r.ReleaseType ?? '').toLowerCase()].join('|');
     let planned = items.get(key);
     if (!planned) {
       planned = {

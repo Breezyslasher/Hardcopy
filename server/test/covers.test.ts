@@ -52,6 +52,21 @@ describe('cover cache', () => {
     expect(calls).toHaveLength(2); // nothing fetched the second time
   });
 
+  it('caches GameEye covers, which are labeled octet-stream, by their file signature', async () => {
+    const WEBP = Buffer.concat([Buffer.from('RIFF'), Buffer.from([4, 0, 0, 0]), Buffer.from('WEBPVP8 ')]);
+    const url = 'https://dt.gameye.app/data/streaming/images/items/v1/art_front/97/fake.webp';
+    await start({
+      [url]: () => new Response(WEBP, { headers: { 'content-type': 'application/octet-stream' } }),
+      'https://dt.gameye.app/not-an-image': () => new Response('hello', { headers: { 'content-type': 'application/octet-stream' } }),
+    });
+    const res = await get(url);
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['content-type']).toBe('image/webp');
+    expect(res.rawPayload.equals(WEBP)).toBe(true);
+    // Octet-stream that is not an image is not cached: the browser is sent to the original.
+    expect((await get('https://dt.gameye.app/not-an-image')).statusCode).toBe(302);
+  });
+
   it('redirects to the original for other hosts, failures and non-images', async () => {
     const calls = await start({
       'https://image.tmdb.org/t/p/w500/missing.jpg': () => new Response('gone', { status: 404 }),
