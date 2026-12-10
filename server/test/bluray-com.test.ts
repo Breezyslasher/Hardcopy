@@ -296,6 +296,37 @@ describe('blu-ray.com provider', () => {
     expect(saved.statusCode, saved.body).toBe(201);
   });
 
+  it('files a miniseries as TV when TMDB knows it only as a show', async () => {
+    const item = { categoryid: '21', pid: '7800', title: 'Test Miniseries', studio: 'Fake Studios', countrycode: 'US', year: '2001' };
+    await start(
+      [
+        { match: ['querygtin.php'], body: { result: 'querygtin', version: '0.1', items: [item] } },
+        { match: ['/search/movie'], body: { results: [] } },
+        {
+          match: ['/search/tv'],
+          body: { results: [{ id: 900020, name: 'Test Miniseries', first_air_date: '2001-09-09', poster_path: '/fake.jpg' }] },
+        },
+      ],
+      { blurayComEnabled: true, blurayComSecret: SECRET, tmdbApiKey: 'fake-key' },
+    );
+    const r = (await c.req('GET', '/barcode/085391163933')).json();
+    expect(r.matches[0].candidate.work).toMatchObject({ type: 'tv', title: 'Test Miniseries', year: 2001 });
+    expect(r.matches[0].candidate.edition.format).toBe('dvd');
+  });
+
+  it('files "The Fifth and Final Season" as TV under the show name', async () => {
+    const item = { categoryid: '7', pid: '7900', title: 'Test Show: The Fifth and Final Season', countrycode: 'US', year: '2019' };
+    await start([{ match: ['querygtin.php'], body: { result: 'querygtin', version: '0.1', items: [item] } }], {
+      blurayComEnabled: true,
+      blurayComSecret: SECRET,
+    });
+    const r = (await c.req('GET', '/barcode/085391163940')).json();
+    expect(r.matches[0].candidate).toMatchObject({
+      work: { type: 'tv', title: 'Test Show' },
+      edition: { format: 'bluray', details: { seasons: [5] } },
+    });
+  });
+
   it('opens a pasted Blu-ray.com link through product detail', async () => {
     // Shape of a live products/get.php answer for a TV season on DVD (values made up).
     await start(
@@ -402,6 +433,19 @@ describe('blu-ray.com provider', () => {
     const r = releaseFromItem({ pid: 6, categoryid: '21', title: 'Test Miniseries', year: '2001-2001' }, '000000000048')!;
     expect(r).toMatchObject({ isTv: true, year: 2001, format: 'dvd' });
     expect(releaseFromItem({ pid: 7, categoryid: '7', title: 'Test Film', year: '2013' }, '000000000055')!.isTv).toBe(false);
+  });
+
+  it('keeps multi-film sets with a year range as movies', () => {
+    for (const title of [
+      'Test Film / Test Film: Returns',
+      'Test Wars: The Skywalker Saga',
+      'Test Film Trilogy',
+      'Test Film Double Feature',
+      'Test Film 4-Movie Collection',
+      'Test Film: Two Movie Gift Set',
+    ]) {
+      expect(releaseFromItem({ pid: 8, categoryid: '7', title, year: '1984-2015' }, '000000000062')!.isTv, title).toBe(false);
+    }
   });
 
   it('maps TV flags and multi-year ranges', () => {

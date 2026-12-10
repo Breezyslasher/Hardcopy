@@ -310,18 +310,33 @@ async function blurayChain(run: Run, code: string) {
     const confidence = found.length === 1 ? 0.95 : original === pick ? 0.9 : 0.75;
     const candidate = asTvWhenSeason(original);
     let work = candidate.work;
+    let edition = candidate.edition;
     if (run.enabled(tmdb)) {
-      const results = await run.try(
-        tmdb.id,
-        () => tmdb.search!(run.deps.ctx, work.title, { type: work.type, year: work.year ?? undefined, limit: 3 }),
-        [],
-      );
-      const best = results
-        .map((c) => ({ c, sim: titleSimilarity(work.title, c.work.title) + (c.work.year === work.year ? 0.1 : 0) }))
-        .sort((a, b) => b.sim - a.sim)[0];
-      if (best && best.sim >= 0.85) work = { ...best.c.work, coverUrl: best.c.work.coverUrl ?? work.coverUrl };
+      const bestOf = async (type: MediaType) => {
+        const results = await run.try(
+          tmdb.id,
+          () => tmdb.search!(run.deps.ctx, work.title, { type, year: work.year ?? undefined, limit: 3 }),
+          [],
+        );
+        const best = results
+          .map((c) => ({ c, sim: titleSimilarity(work.title, c.work.title) + (c.work.year === work.year ? 0.1 : 0) }))
+          .sort((a, b) => b.sim - a.sim)[0];
+        return best && best.sim >= 0.85 ? best.c : null;
+      };
+      let match = await bestOf(work.type);
+      // Blu-ray.com has no TV flag, and a miniseries ("Band of Brothers") has a single year
+      // and no season in its title: a movie TMDB does not know is checked as a show.
+      if (!match && work.type === 'movie') {
+        match = await bestOf('tv');
+        if (match && edition) {
+          const details = { ...(edition.details ?? {}) };
+          delete details.digibook;
+          edition = { ...edition, details };
+        }
+      }
+      if (match) work = { ...match.work, coverUrl: match.work.coverUrl ?? work.coverUrl };
     }
-    run.matches.push({ source: blurayCom.id, confidence, editionId: null, candidate: { ...candidate, work } });
+    run.matches.push({ source: blurayCom.id, confidence, editionId: null, candidate: { ...candidate, work, edition } });
   }
 }
 
@@ -422,6 +437,8 @@ async function upcChain(run: Run, code: string, hint: MediaType | undefined) {
     }
   }
 
+  if (type === 'comic' && isCollected(parsed.format) && (await collectedComicChain(run, parsed, edition))) return;
+
   // No metadata match: offer the parsed product name as a pre-filled starting point.
   run.matches.push({
     source: product.source,
@@ -435,6 +452,73 @@ async function upcChain(run: Run, code: string, hint: MediaType | undefined) {
       edition: { ...edition, coverUrl: product.imageUrl },
     },
   });
+}
+
+const STOP = new Set(['the', 'a', 'an', 'of', 'and', 'vol', 'volume']);
+const words = (s: string) => normalizeTitle(s).split(' ').filter((w) => w && !STOP.has(w));
+
+/**
+ * How well a book result explains a shop's product name, which often runs title and creators
+ * together and adds stray words ("Batman Harvest The Chalice Dixon Van Fleet"). The result's
+ * own title must be (nearly) all in the name, and its title and creators together must account
+ * for at least half of the name's words. Null when it does not fit.
+ */
+export function productFit(name: string, c: Candidate): number | null {
+  const q = new Set(words(name));
+  const title = words(c.work.title);
+  if (!q.size || !title.length) return null;
+  const titleCover = title.filter((w) => q.has(w)).length / title.length;
+  const known = new Set([...title, ...(c.work.creators ?? []).flatMap(words)]);
+  const explained = [...q].filter((w) => known.has(w)).length / q.size;
+  return titleCover >= 0.75 && explained >= 0.5 ? explained : null;
+}
+
+/**
+ * A trade paperback or hardcover found by UPC usually has an ISBN too, so the book sources
+ * know it by title. Google Books (with a key) ranks loosely and is asked first; Open Library
+ * needs every word to match, so it is asked again without one word at a time, a few times.
+ */
+async function collectedComicChain(run: Run, parsed: ParsedTitle, edition: ReturnType<typeof editionFromParsed>): Promise<boolean> {
+  const name = parsed.title;
+  const fits: { c: Candidate; fit: number }[] = [];
+  const consider = (found: Candidate[]) => {
+    for (const c of found) {
+      const fit = productFit(name, c);
+      if (fit !== null && !fits.some((f) => f.c.source === c.source && f.c.sourceId === c.sourceId)) fits.push({ c, fit });
+    }
+    return fits.length > 0;
+  };
+  const search = (p: MetadataProvider, q: string) => run.try(p.id, () => p.search!(run.deps.ctx, q, { type: 'comic', limit: 10 }), []);
+
+  if (run.enabled(googlebooks) && run.deps.ctx.settings.googleBooksApiKey) consider(await search(googlebooks, name));
+  if (!fits.length && run.enabled(openlibrary)) {
+    const w = name.split(/\s+/);
+    const drops = w.length > 2 ? w.map((x, i) => (STOP.has(x.toLowerCase()) ? null : [...w.slice(0, i), ...w.slice(i + 1)].join(' '))) : [];
+    const queries = [name, ...drops.filter((q): q is string => !!q)].slice(0, 5);
+    for (const q of queries) if (consider(await search(openlibrary, q))) break;
+  }
+  if (!fits.length) return false;
+
+  fits.sort((a, b) => b.fit - a.fit);
+  for (const { c, fit } of fits.slice(0, 3)) {
+    run.matches.push({
+      source: c.source,
+      // A title match, not a barcode match: always shown for confirmation.
+      confidence: Number(Math.min(0.75, 0.4 + 0.4 * fit).toFixed(2)),
+      editionId: null,
+      candidate: {
+        ...c,
+        work: { ...c.work, type: 'comic' },
+        edition: {
+          ...(c.edition ?? {}),
+          ...edition,
+          coverUrl: c.edition?.coverUrl ?? c.work.coverUrl ?? null,
+          details: { ...(c.edition?.details ?? {}), ...edition.details },
+        },
+      },
+    });
+  }
+  return true;
 }
 
 /**
