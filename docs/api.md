@@ -126,6 +126,30 @@ Values are stored as an append-only history of price points (`source`,
 - `GET /stats/summary` returns copy and work counts, total value and total paid
   per currency, and copies and value by media type.
 
+## Import
+
+GameEye collection exports (CSV, from the GameEye app's export):
+
+- `POST /import/gameeye/preview` with `{ "csv": "<file text>" }` is a dry run:
+  what would be added, per type, with the export's values; skipped rows
+  (digital items) and items imported before. Changes nothing.
+- `POST /import/gameeye` with the same body starts a background import and
+  answers `202` with the job. `GET /import/jobs/{id}` reports progress. Jobs are
+  kept in memory until the server restarts.
+
+Each row becomes a copy: games, consoles (handhelds are told apart),
+controllers, accessories and toys-to-life (Skylanders, Disney Infinity...).
+Rows with the same platform and title share an edition. Bracketed parts of a
+title become the edition name ("Greatest Hits"), or a console's colour or
+storage. Ownership maps to completeness (CIB is complete, Loose is loose, New
+is sealed, Boxed is missing its manual); other values are kept in the notes.
+Price paid, notes, tags and the date the item was added in GameEye are kept.
+Each copy gets one value from the export (GameEye's value for it as owned),
+source `gameeye`. With IGDB set up, each game title is searched there once and
+matched by title and platform for its cover, year and IGDB id. Editions carry
+`externalIds.gameeye`, so importing the same file again adds only copies that
+are missing.
+
 ## Export
 
 - `GET /export/json` is a lossless backup: works, editions, copies, collections,

@@ -741,6 +741,8 @@ export interface paths {
                         blurayComPassword?: string | null;
                         blurayComMinIntervalSeconds?: number | null;
                         blurayComSecret?: string | null;
+                        gameeyeEnabled?: boolean | null;
+                        gameeyeUpdateDays?: number | null;
                         blurayComAppVersion?: string | null;
                     };
                 };
@@ -2902,6 +2904,273 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/import/gameeye/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dry run of a GameEye collection import
+         * @description Reads a GameEye collection export (CSV) and shows what would be added: games, consoles and accessories, toys-to-life. Digital items are skipped. Items imported before are recognised and only their missing copies are added. Changes nothing.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @description The exported CSV file, as text */
+                        csv: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ImportPreview"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/import/gameeye": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import a GameEye collection export
+         * @description Starts a background import and returns the job; poll GET /import/jobs/{id} for progress. Each row becomes a copy (with its ownership as completeness, price paid, notes, tags and the date it was added in GameEye) and gets one value from the export, source `gameeye`. Rows with the same title and platform share an edition. With IGDB set up, each game is matched there once for cover, year and IGDB id. Running it again with the same file adds nothing twice.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @description The exported CSV file, as text */
+                        csv: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ImportJob"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/import/jobs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Progress of an import job
+         * @description Jobs are kept in memory until the server restarts.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ImportJob"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/providers/gameeye": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * GameEye database status (unofficial provider)
+         * @description Unofficial — may break. GameEye has no public API; its app downloads an offline SQLite database of games, systems, controllers, accessories and toys-to-life with their barcodes. Hardcopy keeps a copy in the data volume and looks barcodes up locally.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["GameEyeStatus"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        /**
+         * Delete the local GameEye database
+         * @description Frees the disk space. Barcodes already saved to your catalog keep working.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["GameEyeStatus"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/providers/gameeye/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Download or update the GameEye database now
+         * @description Starts in the background and returns at once; poll GET /providers/gameeye for progress. Checks the manifest and downloads only when GameEye has published a newer version, unless force is set. Needs gameeyeEnabled.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        force?: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["GameEyeStatus"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3206,6 +3475,86 @@ export interface components {
             copies: number;
             /** @description An existing work (or another fixed one) it is grouped onto */
             joinsWorkId: number | null;
+        };
+        ImportPreviewInput: {
+            rows: number;
+            items: {
+                /** @enum {string} */
+                type: "movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "hardware" | "toys" | "cards" | "other";
+                title: string;
+                platform: string | null;
+                format: string;
+                editionName: string | null;
+                copies: number;
+                /** @description Sum of the export values of its copies */
+                valueCents: number;
+                alreadyImported: boolean;
+            }[];
+            /** @description Copies that will be added */
+            copies: number;
+            /** @description Sum of the export values of the copies to add */
+            valueCents: number;
+            /** @description Copies to add per media type */
+            byType: {
+                [key: string]: number;
+            };
+            skipped: {
+                line: number;
+                title: string;
+                platform: string;
+                reason: string;
+            }[];
+            /** @description Items imported before; only missing copies are added */
+            alreadyImported: number;
+            /** @description Games will be matched on IGDB for covers and years */
+            igdb: boolean;
+        };
+        ImportJobInput: {
+            id: string;
+            /** @constant */
+            source: "gameeye";
+            /** @enum {string} */
+            status: "running" | "done" | "failed";
+            total: number;
+            done: number;
+            createdWorks: number;
+            createdEditions: number;
+            createdCopies: number;
+            /** @description Games matched on IGDB */
+            matched: number;
+            /** @description Games saved with the export details only */
+            unmatched: string[];
+            failed: {
+                title: string;
+                error: string;
+            }[];
+            alreadyImported: number;
+            error: string | null;
+            startedAt: string;
+            finishedAt: string | null;
+        };
+        GameEyeStatusInput: {
+            /** @description The gameeyeEnabled setting */
+            enabled: boolean;
+            /**
+             * @description missing: not downloaded yet; error: the last download or update failed (see error)
+             * @enum {string}
+             */
+            state: "missing" | "downloading" | "ready" | "error";
+            /** @description GameEye's database version installed locally */
+            version: number | null;
+            /** @description Games, systems, accessories and toys in the local copy */
+            items: number | null;
+            /** @description Barcodes in the local copy */
+            barcodes: number | null;
+            downloadedAt: string | null;
+            /** @description Last check for a newer version */
+            checkedAt: string | null;
+            progress: {
+                receivedBytes: number;
+                totalBytes: number | null;
+            } | null;
+            error: string | null;
         };
         JsonExportInput: {
             /** @constant */
@@ -3537,6 +3886,86 @@ export interface components {
             copies: number;
             /** @description An existing work (or another fixed one) it is grouped onto */
             joinsWorkId: number | null;
+        };
+        ImportPreview: {
+            rows: number;
+            items: {
+                /** @enum {string} */
+                type: "movie" | "tv" | "music" | "book" | "manga" | "comic" | "game" | "hardware" | "toys" | "cards" | "other";
+                title: string;
+                platform: string | null;
+                format: string;
+                editionName: string | null;
+                copies: number;
+                /** @description Sum of the export values of its copies */
+                valueCents: number;
+                alreadyImported: boolean;
+            }[];
+            /** @description Copies that will be added */
+            copies: number;
+            /** @description Sum of the export values of the copies to add */
+            valueCents: number;
+            /** @description Copies to add per media type */
+            byType: {
+                [key: string]: number;
+            };
+            skipped: {
+                line: number;
+                title: string;
+                platform: string;
+                reason: string;
+            }[];
+            /** @description Items imported before; only missing copies are added */
+            alreadyImported: number;
+            /** @description Games will be matched on IGDB for covers and years */
+            igdb: boolean;
+        };
+        ImportJob: {
+            id: string;
+            /** @constant */
+            source: "gameeye";
+            /** @enum {string} */
+            status: "running" | "done" | "failed";
+            total: number;
+            done: number;
+            createdWorks: number;
+            createdEditions: number;
+            createdCopies: number;
+            /** @description Games matched on IGDB */
+            matched: number;
+            /** @description Games saved with the export details only */
+            unmatched: string[];
+            failed: {
+                title: string;
+                error: string;
+            }[];
+            alreadyImported: number;
+            error: string | null;
+            startedAt: string;
+            finishedAt: string | null;
+        };
+        GameEyeStatus: {
+            /** @description The gameeyeEnabled setting */
+            enabled: boolean;
+            /**
+             * @description missing: not downloaded yet; error: the last download or update failed (see error)
+             * @enum {string}
+             */
+            state: "missing" | "downloading" | "ready" | "error";
+            /** @description GameEye's database version installed locally */
+            version: number | null;
+            /** @description Games, systems, accessories and toys in the local copy */
+            items: number | null;
+            /** @description Barcodes in the local copy */
+            barcodes: number | null;
+            downloadedAt: string | null;
+            /** @description Last check for a newer version */
+            checkedAt: string | null;
+            progress: {
+                receivedBytes: number;
+                totalBytes: number | null;
+            } | null;
+            error: string | null;
         };
         JsonExport: {
             /** @constant */

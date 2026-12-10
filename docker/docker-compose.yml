@@ -46,3 +46,5 @@ services:
     #   BLURAY_COM_USERNAME: ""              # optional, only if login is added later
     #   BLURAY_COM_PASSWORD: ""              # optional
     #   BLURAY_COM_MIN_INTERVAL_SECONDS: "2" # minimum 2
+    #   GAMEEYE_ENABLED: "false"             # download GameEye's offline game database (~150 MB) for game barcodes
+    #   GAMEEYE_UPDATE_DAYS: "7"             # days between checks for a newer version

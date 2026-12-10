@@ -12,9 +12,10 @@ import { scryfall } from './scryfall.js';
 import { tmdb } from './tmdb.js';
 import type { MetadataProvider } from './types.js';
 import { blurayCom } from './unofficial/bluray-com/index.js';
+import { gameeye } from './unofficial/gameeye/index.js';
 import { ygoprodeck } from './ygoprodeck.js';
 
-export const PROVIDERS: MetadataProvider[] = [tmdb, discogs, musicbrainz, openlibrary, googlebooks, igdb, metron, amiibo, pokemontcg, scryfall, ygoprodeck, blurayCom];
+export const PROVIDERS: MetadataProvider[] = [tmdb, discogs, musicbrainz, openlibrary, googlebooks, igdb, metron, amiibo, pokemontcg, scryfall, ygoprodeck, blurayCom, gameeye];
 
 export function getProvider(id: string): MetadataProvider | undefined {
   return PROVIDERS.find((p) => p.id === id);

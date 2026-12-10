@@ -1482,6 +1482,388 @@
           "joinsWorkId"
         ]
       },
+      "ImportPreviewInput": {
+        "type": "object",
+        "properties": {
+          "rows": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "movie",
+                    "tv",
+                    "music",
+                    "book",
+                    "manga",
+                    "comic",
+                    "game",
+                    "hardware",
+                    "toys",
+                    "cards",
+                    "other"
+                  ]
+                },
+                "title": {
+                  "type": "string"
+                },
+                "platform": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "format": {
+                  "type": "string"
+                },
+                "editionName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "copies": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "valueCents": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "Sum of the export values of its copies"
+                },
+                "alreadyImported": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "type",
+                "title",
+                "platform",
+                "format",
+                "editionName",
+                "copies",
+                "valueCents",
+                "alreadyImported"
+              ]
+            }
+          },
+          "copies": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Copies that will be added"
+          },
+          "valueCents": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Sum of the export values of the copies to add"
+          },
+          "byType": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "description": "Copies to add per media type"
+          },
+          "skipped": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "line": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "title": {
+                  "type": "string"
+                },
+                "platform": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "line",
+                "title",
+                "platform",
+                "reason"
+              ]
+            }
+          },
+          "alreadyImported": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Items imported before; only missing copies are added"
+          },
+          "igdb": {
+            "type": "boolean",
+            "description": "Games will be matched on IGDB for covers and years"
+          }
+        },
+        "required": [
+          "rows",
+          "items",
+          "copies",
+          "valueCents",
+          "byType",
+          "skipped",
+          "alreadyImported",
+          "igdb"
+        ]
+      },
+      "ImportJobInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string",
+            "const": "gameeye"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "running",
+              "done",
+              "failed"
+            ]
+          },
+          "total": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "done": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "createdWorks": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "createdEditions": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "createdCopies": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "matched": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Games matched on IGDB"
+          },
+          "unmatched": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Games saved with the export details only"
+          },
+          "failed": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string"
+                },
+                "error": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "title",
+                "error"
+              ]
+            }
+          },
+          "alreadyImported": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "startedAt": {
+            "type": "string"
+          },
+          "finishedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "source",
+          "status",
+          "total",
+          "done",
+          "createdWorks",
+          "createdEditions",
+          "createdCopies",
+          "matched",
+          "unmatched",
+          "failed",
+          "alreadyImported",
+          "error",
+          "startedAt",
+          "finishedAt"
+        ]
+      },
+      "GameEyeStatusInput": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "The gameeyeEnabled setting"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "missing",
+              "downloading",
+              "ready",
+              "error"
+            ],
+            "description": "missing: not downloaded yet; error: the last download or update failed (see error)"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "GameEye's database version installed locally"
+          },
+          "items": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Games, systems, accessories and toys in the local copy"
+          },
+          "barcodes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Barcodes in the local copy"
+          },
+          "downloadedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "checkedAt": {
+            "description": "Last check for a newer version",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "receivedBytes": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "totalBytes": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "receivedBytes",
+                  "totalBytes"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "enabled",
+          "state",
+          "version",
+          "items",
+          "barcodes",
+          "downloadedAt",
+          "checkedAt",
+          "progress",
+          "error"
+        ]
+      },
       "JsonExportInput": {
         "type": "object",
         "properties": {
@@ -3083,6 +3465,395 @@
         ],
         "additionalProperties": false
       },
+      "ImportPreview": {
+        "type": "object",
+        "properties": {
+          "rows": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "movie",
+                    "tv",
+                    "music",
+                    "book",
+                    "manga",
+                    "comic",
+                    "game",
+                    "hardware",
+                    "toys",
+                    "cards",
+                    "other"
+                  ]
+                },
+                "title": {
+                  "type": "string"
+                },
+                "platform": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "format": {
+                  "type": "string"
+                },
+                "editionName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "copies": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "valueCents": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "Sum of the export values of its copies"
+                },
+                "alreadyImported": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "type",
+                "title",
+                "platform",
+                "format",
+                "editionName",
+                "copies",
+                "valueCents",
+                "alreadyImported"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "copies": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Copies that will be added"
+          },
+          "valueCents": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Sum of the export values of the copies to add"
+          },
+          "byType": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "description": "Copies to add per media type"
+          },
+          "skipped": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "line": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "title": {
+                  "type": "string"
+                },
+                "platform": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "line",
+                "title",
+                "platform",
+                "reason"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "alreadyImported": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Items imported before; only missing copies are added"
+          },
+          "igdb": {
+            "type": "boolean",
+            "description": "Games will be matched on IGDB for covers and years"
+          }
+        },
+        "required": [
+          "rows",
+          "items",
+          "copies",
+          "valueCents",
+          "byType",
+          "skipped",
+          "alreadyImported",
+          "igdb"
+        ],
+        "additionalProperties": false
+      },
+      "ImportJob": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string",
+            "const": "gameeye"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "running",
+              "done",
+              "failed"
+            ]
+          },
+          "total": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "done": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "createdWorks": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "createdEditions": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "createdCopies": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "matched": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Games matched on IGDB"
+          },
+          "unmatched": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Games saved with the export details only"
+          },
+          "failed": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string"
+                },
+                "error": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "title",
+                "error"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "alreadyImported": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "startedAt": {
+            "type": "string"
+          },
+          "finishedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "source",
+          "status",
+          "total",
+          "done",
+          "createdWorks",
+          "createdEditions",
+          "createdCopies",
+          "matched",
+          "unmatched",
+          "failed",
+          "alreadyImported",
+          "error",
+          "startedAt",
+          "finishedAt"
+        ],
+        "additionalProperties": false
+      },
+      "GameEyeStatus": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "The gameeyeEnabled setting"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "missing",
+              "downloading",
+              "ready",
+              "error"
+            ],
+            "description": "missing: not downloaded yet; error: the last download or update failed (see error)"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "GameEye's database version installed locally"
+          },
+          "items": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Games, systems, accessories and toys in the local copy"
+          },
+          "barcodes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Barcodes in the local copy"
+          },
+          "downloadedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "checkedAt": {
+            "description": "Last check for a newer version",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "receivedBytes": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "totalBytes": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "receivedBytes",
+                  "totalBytes"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "enabled",
+          "state",
+          "version",
+          "items",
+          "barcodes",
+          "downloadedAt",
+          "checkedAt",
+          "progress",
+          "error"
+        ],
+        "additionalProperties": false
+      },
       "JsonExport": {
         "type": "object",
         "properties": {
@@ -4124,6 +4895,24 @@
                       {
                         "type": "string",
                         "minLength": 1
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "gameeyeEnabled": {
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  "gameeyeUpdateDays": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 365
                       },
                       {
                         "type": "null"
@@ -8059,6 +8848,227 @@
                     "fixed"
                   ],
                   "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/import/gameeye/preview": {
+      "post": {
+        "summary": "Dry run of a GameEye collection import",
+        "tags": [
+          "import"
+        ],
+        "description": "Reads a GameEye collection export (CSV) and shows what would be added: games, consoles and accessories, toys-to-life. Digital items are skipped. Items imported before are recognised and only their missing copies are added. Changes nothing.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "csv": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 20971520,
+                    "description": "The exported CSV file, as text"
+                  }
+                },
+                "required": [
+                  "csv"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportPreview"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/import/gameeye": {
+      "post": {
+        "summary": "Import a GameEye collection export",
+        "tags": [
+          "import"
+        ],
+        "description": "Starts a background import and returns the job; poll GET /import/jobs/{id} for progress. Each row becomes a copy (with its ownership as completeness, price paid, notes, tags and the date it was added in GameEye) and gets one value from the export, source `gameeye`. Rows with the same title and platform share an edition. With IGDB set up, each game is matched there once for cover, year and IGDB id. Running it again with the same file adds nothing twice.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "csv": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 20971520,
+                    "description": "The exported CSV file, as text"
+                  }
+                },
+                "required": [
+                  "csv"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportJob"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/import/jobs/{id}": {
+      "get": {
+        "summary": "Progress of an import job",
+        "tags": [
+          "import"
+        ],
+        "description": "Jobs are kept in memory until the server restarts.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportJob"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/providers/gameeye": {
+      "get": {
+        "summary": "GameEye database status (unofficial provider)",
+        "tags": [
+          "lookup"
+        ],
+        "description": "Unofficial — may break. GameEye has no public API; its app downloads an offline SQLite database of games, systems, controllers, accessories and toys-to-life with their barcodes. Hardcopy keeps a copy in the data volume and looks barcodes up locally.",
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameEyeStatus"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete the local GameEye database",
+        "tags": [
+          "lookup"
+        ],
+        "description": "Frees the disk space. Barcodes already saved to your catalog keep working.",
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameEyeStatus"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/providers/gameeye/update": {
+      "post": {
+        "summary": "Download or update the GameEye database now",
+        "tags": [
+          "lookup"
+        ],
+        "description": "Starts in the background and returns at once; poll GET /providers/gameeye for progress. Checks the manifest and downloads only when GameEye has published a newer version, unless force is set. Needs gameeyeEnabled.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "force": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameEyeStatus"
                 }
               }
             }

@@ -44,6 +44,8 @@ export const SETTING_DEFS = {
   blurayComPassword: def({ schema: z.string().min(1), default: null, secret: true, env: 'BLURAY_COM_PASSWORD', description: 'Blu-ray.com password (unofficial provider)' }),
   blurayComMinIntervalSeconds: def({ schema: z.number().min(2).max(60), default: 2, env: 'BLURAY_COM_MIN_INTERVAL_SECONDS', description: 'Seconds between Blu-ray.com requests (2 minimum; can only be made slower)' }),
   blurayComSecret: def({ schema: z.string().min(1), default: null, secret: true, env: 'BLURAY_COM_SECRET', description: 'Unofficial — may break. Blu-ray.com app request-signing key, required for lookups. Read from your own copy of the My Movies app; see the provider README. Not shipped with Hardcopy.' }),
+  gameeyeEnabled: def({ schema: z.boolean(), default: false, env: 'GAMEEYE_ENABLED', description: 'Unofficial — may break. Download the database the GameEye app uses offline (about 150 MB) and use it for game, console, accessory and toys-to-life barcode lookups' }),
+  gameeyeUpdateDays: def({ schema: z.number().int().min(1).max(365), default: 7, env: 'GAMEEYE_UPDATE_DAYS', description: 'Days between checks for a newer GameEye database (it is downloaded again only when GameEye publishes a new version)' }),
   blurayComAppVersion: def({ schema: z.string().min(1), default: '2026.2.0', env: 'BLURAY_COM_APP_VERSION', description: 'My Movies app version the signing key belongs to (part of the signature)' }),
 
 } as const;

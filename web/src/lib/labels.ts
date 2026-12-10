@@ -170,6 +170,7 @@ export const SOURCE_LABELS: Record<string, string> = {
   scryfall: 'Scryfall',
   pokemontcg: 'Pokémon TCG',
   ygoprodeck: 'YGOPRODeck',
+  gameeye: 'GameEye',
 };
 export const sourceLabel = (s: string) => SOURCE_LABELS[s] ?? s;
 

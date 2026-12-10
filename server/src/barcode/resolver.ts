@@ -14,6 +14,8 @@ import { tmdb } from '../providers/tmdb.js';
 import { Candidate, type MetadataProvider, type ProviderContext } from '../providers/types.js';
 import { upcitemdbLookup, type UpcProduct } from '../providers/upcitemdb.js';
 import { blurayCom } from '../providers/unofficial/bluray-com/index.js';
+import { gameeye } from '../providers/unofficial/gameeye/index.js';
+import { regionOf } from '../providers/unofficial/gameeye/map.js';
 import { type BarcodeInfo, classify, looksLikeComic } from './codes.js';
 import { normalizeTitle, titleSimilarity } from './similarity.js';
 import { gameFormatForPlatform, type ParsedTitle, parseProductTitle } from './title-parser.js';
@@ -362,6 +364,70 @@ async function blurayChain(run: Run, code: string) {
 }
 
 /**
+ * Unofficial GameEye step (games, consoles, controllers, accessories, toys-to-life): a
+ * barcode lookup in the local copy of GameEye's database, no network. Each GameEye item is
+ * one release (region, platform, edition), so a unique hit is the exact edition. With IGDB
+ * set up, a game's work is taken from IGDB when the title matches closely, so its releases
+ * on several platforms share one work with summary and genres.
+ */
+async function gameeyeChain(run: Run, code: string, type: MediaType | undefined) {
+  if (!run.enabled(gameeye)) return;
+  const found = await run.try(gameeye.id, () => gameeye.lookupBarcode!(run.deps.ctx, code, { type }), []);
+  if (!found.length) return;
+  // A name and platform for the barcode without an item: a starting point to confirm.
+  if (found.length === 1 && found[0]!.sourceId.startsWith('upc:')) {
+    run.matches.push({ source: gameeye.id, confidence: 0.7, editionId: null, candidate: await withIgdbWork(run, found[0]!) });
+    return;
+  }
+  // One barcode can cover a game's releases in several countries (a US and a UAE Switch
+  // release, say), or a reprint ("Platinum Hits"). The one official release from the user's
+  // own region opens directly; the rest stay on the list. Codes shared by dozens of items are
+  // placeholder barcodes and only offered as a list.
+  const iso = homeRegion(run.deps.ctx.settings);
+  const home = regionOf(iso, null);
+  const plain = (c: Candidate) => c.edition?.region === home && !/not for resale|promo|demo|prototype/i.test(c.edition?.editionName ?? '');
+  const homeOnes = found.filter(plain);
+  const pick = found.length > 1 && found.length <= 10 && homeOnes.length === 1 ? homeOnes[0]! : null;
+  const ordered = (pick ? [pick, ...found.filter((c) => c !== pick)] : found).slice(0, 10);
+  const enriched = new Map<string, Candidate['work']>();
+  for (const c of ordered) {
+    const confidence = found.length === 1 ? 0.95 : c === pick ? 0.9 : found.length > 10 ? 0.5 : 0.7;
+    // IGDB is asked once per distinct title, for the first few.
+    const key = `${c.work.type}|${normalizeTitle(c.work.title)}`;
+    let candidate = c;
+    if (enriched.has(key)) candidate = { ...c, work: enriched.get(key)! };
+    else if (enriched.size < 3) {
+      candidate = await withIgdbWork(run, c);
+      enriched.set(key, candidate.work);
+    }
+    run.matches.push({ source: gameeye.id, confidence, editionId: null, candidate });
+  }
+}
+
+/** A GameEye game with its work from IGDB, when IGDB is set up and has the same title. */
+async function withIgdbWork(run: Run, c: Candidate): Promise<Candidate> {
+  if (c.work.type !== 'game' || !run.enabled(igdb)) return c;
+  const platform = c.edition?.details?.platform as string | undefined;
+  const results = await run.try(igdb.id, () => igdb.search!(run.deps.ctx, c.work.title, { type: 'game', platform, limit: 5 }), []);
+  const best = results
+    .map((r) => ({ r, sim: titleSimilarity(c.work.title, r.work.title) + (c.work.year && r.work.year === c.work.year ? 0.05 : 0) }))
+    .sort((a, b) => b.sim - a.sim)[0];
+  if (!best || best.sim < 0.9) return c;
+  const work = best.r.work;
+  return {
+    ...c,
+    work: {
+      ...work,
+      coverUrl: work.coverUrl ?? c.work.coverUrl,
+      creators: work.creators?.length ? work.creators : c.work.creators,
+      externalIds: { ...(c.work.externalIds ?? {}), ...(work.externalIds ?? {}) },
+      metadata: { ...(c.work.metadata ?? {}), ...(work.metadata ?? {}) },
+    },
+    edition: c.edition && { ...c.edition, publisher: c.edition.publisher ?? best.r.edition?.publisher ?? null },
+  };
+}
+
+/**
  * Blu-ray.com barcode results have no TV flag. A season set is known by its year range
  * (handled in the provider) or its title ("Community: The Complete First Season"). It
  * becomes a TV work under the show's own name, with the seasons on the edition.
@@ -620,11 +686,17 @@ export async function resolveBarcode(deps: ResolverDeps, code: string, opts: Res
     } else if (type === 'movie' || type === 'tv') {
       await blurayChain(run, info.normalized);
       if (!run.matches.length) await upcChain(run, info.normalized, type);
-    } else if (type === 'game' || type === 'comic' || type === 'hardware' || type === 'toys' || type === 'cards' || type === 'other') {
+    } else if (type === 'game' || type === 'hardware' || type === 'toys' || type === 'other') {
+      // GameEye is a local lookup: no request is spent when it knows the barcode.
+      await gameeyeChain(run, info.normalized, type);
+      if (!run.matches.length) await upcChain(run, info.normalized, type);
+    } else if (type === 'comic' || type === 'cards') {
       await upcChain(run, info.normalized, type);
     } else if (!type) {
-      // Unknown type: music sources answer barcode queries directly, so try them first.
-      await musicChain(run, info.normalized);
+      // Unknown type: GameEye is a local lookup, so it costs nothing to ask first. Then music
+      // sources, which answer barcode queries directly.
+      await gameeyeChain(run, info.normalized, undefined);
+      if (!run.matches.length) await musicChain(run, info.normalized);
       // Blu-ray.com answers disc barcodes directly, so it goes before the generic UPC lookup.
       if (!run.matches.length) await blurayChain(run, info.normalized);
       if (!run.matches.length) await upcChain(run, info.normalized, undefined);

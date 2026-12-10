@@ -3,7 +3,7 @@ import { type FormEvent, type ReactNode, useState } from 'react';
 import { api, errorMessage, unwrap } from '../api/client';
 import { Badge, Button, Card, ErrorText, Field, Input, Spinner, useToast } from '../components/ui';
 import { useMe } from '../lib/auth';
-import { typeLabel } from '../lib/labels';
+import { formatLabel, money, typeLabel } from '../lib/labels';
 
 function Section({ title, children, description }: { title: string; description?: ReactNode; children: ReactNode }) {
   return (
@@ -32,6 +32,166 @@ function ExportSection() {
           Download CSV
         </a>
       </div>
+    </Section>
+  );
+}
+
+function ImportSection({ currency }: { currency: string }) {
+  const qc = useQueryClient();
+  const [csv, setCsv] = useState<string | null>(null);
+  const [fileName, setFileName] = useState('');
+  const [jobId, setJobId] = useState<string | null>(null);
+  const [showAll, setShowAll] = useState(false);
+  const preview = useMutation({
+    mutationFn: (text: string) => unwrap(api.POST('/api/v1/import/gameeye/preview', { body: { csv: text } })),
+  });
+  const start = useMutation({
+    mutationFn: (text: string) => unwrap(api.POST('/api/v1/import/gameeye', { body: { csv: text } })),
+    onSuccess: (j) => setJobId(j.id),
+  });
+  const job = useQuery({
+    queryKey: ['import-job', jobId],
+    queryFn: () => unwrap(api.GET('/api/v1/import/jobs/{id}', { params: { path: { id: jobId! } } })),
+    enabled: !!jobId,
+    refetchInterval: (q) => (q.state.data?.status === 'running' ? 1000 : false),
+  });
+  const finished = job.data && job.data.status !== 'running';
+  const [invalidated, setInvalidated] = useState(false);
+  if (finished && !invalidated) {
+    setInvalidated(true);
+    void qc.invalidateQueries();
+  }
+  const reset = () => {
+    setCsv(null);
+    setFileName('');
+    setJobId(null);
+    setInvalidated(false);
+    preview.reset();
+    start.reset();
+  };
+  const p = preview.data;
+  const items = p?.items.filter((i) => i.copies > 0) ?? [];
+  return (
+    <Section
+      title="Import"
+      description="Move a collection over from another app. GameEye: in the app, export your collection as CSV, then pick the file here. Games, consoles, controllers, accessories and toys-to-life come in with their ownership, price paid, notes, tags and value. Digital items are skipped. Importing the same file again adds nothing twice."
+    >
+      {!jobId && (
+        <label className="inline-flex cursor-pointer items-center rounded-lg border border-neutral-700 px-4 py-2 text-sm font-medium hover:border-neutral-500">
+          {fileName ? `Change file (${fileName})` : 'Choose GameEye CSV…'}
+          <input
+            type="file"
+            accept=".csv,text/csv"
+            className="hidden"
+            onChange={async (e) => {
+              const f = e.target.files?.[0];
+              e.target.value = '';
+              if (!f) return;
+              const text = await f.text();
+              setFileName(f.name);
+              setCsv(text);
+              setShowAll(false);
+              preview.mutate(text);
+            }}
+          />
+        </label>
+      )}
+      {preview.isPending && <Spinner />}
+      {preview.error && <ErrorText>{errorMessage(preview.error)}</ErrorText>}
+      {p && !jobId && (
+        <div className="space-y-3 text-sm">
+          <p>
+            <strong>{p.copies}</strong> item{p.copies === 1 ? '' : 's'} to add
+            {Object.keys(p.byType).length > 0 &&
+              ` (${Object.entries(p.byType)
+                .map(([t, n]) => `${n} ${typeLabel(t).toLowerCase()}`)
+                .join(', ')})`}
+            {p.valueCents > 0 && <>, worth {money(p.valueCents, currency)} by the export’s values</>}.
+          </p>
+          {p.skipped.length > 0 && (
+            <p className="text-neutral-400">
+              Skipped {p.skipped.length}: {[...new Set(p.skipped.map((x) => x.reason))].join(', ').toLowerCase()}.
+            </p>
+          )}
+          {p.alreadyImported > 0 && <p className="text-neutral-400">{p.alreadyImported} were imported before and are left as they are.</p>}
+          <p className="text-neutral-400">
+            {p.igdb
+              ? 'Games will be matched on IGDB for covers and release years. This takes about a second per game.'
+              : 'IGDB is not set up, so games come in without covers. Add your IGDB keys under Metadata sources first to get covers.'}
+          </p>
+          {items.length > 0 && (
+            <>
+              <ul className="max-h-80 divide-y divide-neutral-800 overflow-y-auto rounded-lg border border-neutral-800">
+                {(showAll ? items : items.slice(0, 20)).map((i, k) => (
+                  <li key={k} className="flex justify-between gap-3 px-3 py-1.5">
+                    <span className="min-w-0">
+                      <span className="font-medium">{i.title}</span>
+                      <span className="block text-xs text-neutral-500">
+                        {[typeLabel(i.type), i.platform, formatLabel(i.format), i.editionName].filter(Boolean).join(' · ')}
+                        {i.copies > 1 && ` · ${i.copies} copies`}
+                      </span>
+                    </span>
+                    {i.valueCents > 0 && <span className="shrink-0 text-neutral-400">{money(i.valueCents, currency)}</span>}
+                  </li>
+                ))}
+              </ul>
+              {!showAll && items.length > 20 && (
+                <Button variant="ghost" onClick={() => setShowAll(true)}>
+                  Show all {items.length}
+                </Button>
+              )}
+            </>
+          )}
+          {start.error && <ErrorText>{errorMessage(start.error)}</ErrorText>}
+          <div className="flex gap-2">
+            <Button disabled={!p.copies || start.isPending} onClick={() => csv && start.mutate(csv)}>
+              Import {p.copies} item{p.copies === 1 ? '' : 's'}
+            </Button>
+            <Button variant="ghost" onClick={reset}>
+              Cancel
+            </Button>
+          </div>
+        </div>
+      )}
+      {job.data && (
+        <div className="space-y-2 text-sm">
+          <div className="h-2 overflow-hidden rounded bg-neutral-800">
+            <div className="h-full bg-accent transition-all" style={{ width: `${job.data.total ? (100 * job.data.done) / job.data.total : 100}%` }} />
+          </div>
+          <p>
+            {job.data.status === 'running'
+              ? `Importing… ${job.data.done} of ${job.data.total}`
+              : job.data.status === 'failed'
+                ? `Import stopped: ${job.data.error}`
+                : `Done. Added ${job.data.createdCopies} item${job.data.createdCopies === 1 ? '' : 's'}${job.data.matched ? `, ${job.data.matched} games matched on IGDB` : ''}.`}
+          </p>
+          {finished && job.data.unmatched.length > 0 && (
+            <details className="text-neutral-400">
+              <summary className="cursor-pointer">{job.data.unmatched.length} games not found on IGDB (saved without a cover)</summary>
+              <ul className="mt-1 list-disc pl-5">
+                {job.data.unmatched.map((t) => (
+                  <li key={t}>{t}</li>
+                ))}
+              </ul>
+            </details>
+          )}
+          {finished && job.data.failed.length > 0 && (
+            <ErrorText>
+              {job.data.failed.length} could not be saved: {job.data.failed.map((f) => `${f.title} (${f.error})`).join('; ')}
+            </ErrorText>
+          )}
+          {finished && (
+            <div className="flex gap-2">
+              <a href="/library" className="inline-flex items-center rounded-lg border border-neutral-700 px-4 py-2 font-medium hover:border-neutral-500">
+                Open library
+              </a>
+              <Button variant="ghost" onClick={reset}>
+                Import another file
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
     </Section>
   );
 }
@@ -272,7 +432,7 @@ function Unofficial({ s, admin }: { s: SettingsData; admin: boolean }) {
       description={
         <>
           <Badge tone="warn">Unofficial — may break</Badge> These sources have no public API. Hardcopy makes the same requests their own app makes, with your own
-          account. This is against their terms of service; use at your own risk. Each disc costs one request, then it is cached forever.
+          account where one is needed. This is against their terms of service; use at your own risk. Each lookup is cached forever.
         </>
       }
     >
@@ -317,8 +477,104 @@ function Unofficial({ s, admin }: { s: SettingsData; admin: boolean }) {
           </form>
         )}
         <ErrorText>{patch.error ? errorMessage(patch.error) : null}</ErrorText>
+        <GameEye s={s} admin={admin} />
       </div>
     </Section>
+  );
+}
+
+function megabytes(bytes: number) {
+  return `${(bytes / 1_000_000).toFixed(0)} MB`;
+}
+
+function GameEye({ s, admin }: { s: SettingsData; admin: boolean }) {
+  const qc = useQueryClient();
+  const patch = usePatch();
+  const v = s.values as Record<string, unknown>;
+  const [days, setDays] = useState(String(v.gameeyeUpdateDays ?? 7));
+  const status = useQuery({
+    queryKey: ['gameeye'],
+    queryFn: () => unwrap(api.GET('/api/v1/providers/gameeye')),
+    refetchInterval: (q) => (q.state.data?.state === 'downloading' ? 1500 : false),
+  });
+  const refresh = () => {
+    qc.invalidateQueries({ queryKey: ['gameeye'] });
+    qc.invalidateQueries({ queryKey: ['providers'] });
+  };
+  const update = useMutation({
+    mutationFn: (force: boolean) => unwrap(api.POST('/api/v1/providers/gameeye/update', { body: { force } })),
+    onSettled: refresh,
+  });
+  const remove = useMutation({ mutationFn: () => unwrap(api.DELETE('/api/v1/providers/gameeye')), onSettled: refresh });
+  const st = status.data;
+  const enabled = v.gameeyeEnabled === true;
+  return (
+    <div className="space-y-3 border-t border-neutral-800 pt-4">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <h3 className="font-medium">GameEye (games, consoles, accessories, toys-to-life)</h3>
+          <p className="text-xs text-neutral-500">
+            Downloads the database the GameEye app uses offline (about 150 MB, 300 MB unpacked) into the data volume. Barcodes are then looked up locally, with
+            no request per scan. It is downloaded again only when GameEye publishes a new version.
+          </p>
+        </div>
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={enabled}
+            disabled={!admin || s.envOverrides.includes('gameeyeEnabled')}
+            onChange={(e) => patch.mutate({ gameeyeEnabled: e.target.checked }, { onSuccess: refresh })}
+          />
+          Enabled
+        </label>
+      </div>
+      {st && (
+        <p className="text-sm text-neutral-400">
+          {st.state === 'ready' && (
+            <>
+              Version {st.version}: {st.items?.toLocaleString()} items, {st.barcodes?.toLocaleString()} barcodes. Downloaded{' '}
+              {st.downloadedAt ? new Date(st.downloadedAt).toLocaleDateString() : ''}
+              {st.checkedAt ? `, last checked ${new Date(st.checkedAt).toLocaleDateString()}` : ''}.
+            </>
+          )}
+          {st.state === 'missing' && 'Not downloaded.'}
+          {st.state === 'downloading' && (
+            <span className="inline-flex items-center gap-2">
+              <Spinner /> Downloading
+              {st.progress ? ` ${megabytes(st.progress.receivedBytes)}${st.progress.totalBytes ? ` of ${megabytes(st.progress.totalBytes)}` : ''}` : ''}…
+            </span>
+          )}
+          {st.state === 'error' && <span className="text-red-400">Last download failed: {st.error}</span>}
+        </p>
+      )}
+      {admin && enabled && (
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" disabled={st?.state === 'downloading' || update.isPending} onClick={() => update.mutate(false)}>
+            {st?.state === 'ready' ? 'Check for update' : 'Download now'}
+          </Button>
+          {st?.state === 'ready' && (
+            <Button type="button" variant="danger" disabled={remove.isPending} onClick={() => remove.mutate()}>
+              Delete local copy
+            </Button>
+          )}
+        </div>
+      )}
+      {admin && (
+        <form
+          className="flex items-end gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            patch.mutate({ gameeyeUpdateDays: Number(days) });
+          }}
+        >
+          <Field label="Days between update checks" className="flex-1">
+            <Input inputMode="numeric" value={days} onChange={(e) => setDays(e.target.value)} />
+          </Field>
+          <Button type="submit">Save</Button>
+        </form>
+      )}
+      <ErrorText>{update.error ? errorMessage(update.error) : remove.error ? errorMessage(remove.error) : null}</ErrorText>
+    </div>
   );
 }
 
@@ -501,6 +757,7 @@ export function SettingsPage() {
       <GeneralSettings s={s.data} admin={me.isAdmin} />
       <MetadataKeys s={s.data} admin={me.isAdmin} />
       <Unofficial s={s.data} admin={me.isAdmin} />
+      <ImportSection currency={String((s.data.values as Record<string, unknown>).currency ?? 'USD')} />
       <ExportSection />
       <RepairSection />
       <Tokens />

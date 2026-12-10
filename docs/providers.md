@@ -22,6 +22,7 @@ backoff, and successful responses are cached in the database for 30 days.
 | YGOPRODeck | cards | none | Yu-Gi-Oh!; one result per printing (set code, e.g. LOB-EN005) |
 | UPCitemdb | any | `upcitemdbKey` (optional; free trial ~100/day without) | Barcode -> retail product name for the title parser |
 
+| GameEye (unofficial) | game, hardware, toys (and guides as other) | `gameeyeEnabled`; no account | Downloads the offline database the GameEye app uses (~150 MB) into the data volume; barcode -> exact release (region, platform, edition) locally, plus search; see `server/src/providers/unofficial/gameeye/README.md` |
 | Blu-ray.com (unofficial) | movie, tv | `blurayComEnabled` + `blurayComSecret` (app signing key); your own `blurayComUsername` / `blurayComPassword` optional | Barcode -> exact disc edition; see `server/src/providers/unofficial/bluray-com/README.md` |
 
 Not yet implemented: Hardcover, AniList / MangaDex, Comic Vine, PriceCharting
@@ -67,6 +68,14 @@ Not yet implemented: Hardcover, AniList / MangaDex, Comic Vine, PriceCharting
      the user's region while the others are from known other countries, that
      one gets 0.9 and opens directly. Listings without a country stay a pick
      list at 0.75.
+   - Game, console / controller / accessory, toys-to-life, other: GameEye first
+     when enabled and downloaded (a local lookup, no request). One item is the
+     exact release, 0.95. A barcode shared by releases in several countries
+     opens the one official release from the user's region at 0.9; the rest
+     stay on the list at 0.7 (0.5 for codes shared by more than 10 items). A
+     barcode GameEye knows only by name and platform is offered at 0.7. With
+     IGDB set up, a game's work comes from IGDB when the title matches. If
+     GameEye has nothing, the steps below run.
    - Toys-to-life: UPC lookup -> title parser; an amiibo box name
      ("Link amiibo - The Legend of Zelda Series") is matched on AmiiboAPI by
      name and series (0.85 for one clear match, else a pick list at 0.6),
@@ -82,8 +91,8 @@ Not yet implemented: Hardcover, AniList / MangaDex, Comic Vine, PriceCharting
      the product's exact title (and its year, when the name has one) it gets
      0.85 and opens directly; a remake sharing the title keeps the pick list. Without a metadata key the parsed product name itself is
      offered at 0.3.
-   - No type given: music sources first (they answer barcodes directly), then
-     Blu-ray.com when enabled, then the UPC lookup.
+   - No type given: GameEye when enabled (local), then music sources (they
+     answer barcodes directly), then Blu-ray.com when enabled, then the UPC lookup.
 3. `status` is `confident` when exactly one match is at or above 0.85,
    `ambiguous` when the user should pick, `none` for manual entry.
 

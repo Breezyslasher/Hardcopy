@@ -306,6 +306,7 @@ export function CopyPage() {
       e.externalIds.bluray_com &&
         (e.externalIds.bluray_com_url ?? `https://www.blu-ray.com/search/?quicksearch=1&section=bluraymovies&keyword=${encodeURIComponent(w.title)}`),
     ],
+    ['GameEye', e.externalIds.gameeye && `https://www.gameye.app/encyclopedia/${e.externalIds.gameeye}`],
     ['Discogs', e.externalIds.discogs_release && `https://www.discogs.com/release/${e.externalIds.discogs_release}`],
     ['MusicBrainz', e.externalIds.musicbrainz_release && `https://musicbrainz.org/release/${e.externalIds.musicbrainz_release}`],
     ['Open Library', e.externalIds.openlibrary_edition && `https://openlibrary.org/books/${e.externalIds.openlibrary_edition}`],

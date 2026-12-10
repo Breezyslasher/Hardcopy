@@ -31,8 +31,12 @@ import { valueRoutes } from './routes/values.js';
 import { exportRoutes } from './routes/export.js';
 import { coverRoutes } from './routes/covers.js';
 import { maintenanceRoutes } from './routes/maintenance.js';
+import { importRoutes } from './routes/imports.js';
 import { type FetchLike, HttpClient } from './providers/http.js';
 import { settlePricing } from './pricing/index.js';
+import { GameEyeStore, useGameEyeStore } from './providers/unofficial/gameeye/store.js';
+import { gameeyeRoutes } from './routes/gameeye.js';
+import path from 'node:path';
 
 export interface AppOptions {
   db: Db;
@@ -57,6 +61,7 @@ declare module 'fastify' {
     db: Db;
     config: ServerConfig;
     http: HttpClient;
+    gameeye: GameEyeStore;
   }
 }
 
@@ -72,6 +77,10 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   app.decorate('db', opts.db);
   app.decorate('config', opts.config);
   app.decorate('http', new HttpClient(opts.db, opts.fetch, { rateLimits: opts.rateLimits, retryDelayMs: opts.retryDelayMs }));
+  const gameeyeStore = new GameEyeStore(path.join(opts.config.dataDir, 'gameeye'), opts.fetch);
+  useGameEyeStore(gameeyeStore);
+  app.decorate('gameeye', gameeyeStore);
+  app.addHook('onClose', async () => gameeyeStore.close());
   app.decorateRequest('user', null);
   // Let background valuations of new copies finish before the database goes away.
   app.addHook('onClose', async () => settlePricing());
@@ -156,6 +165,8 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
       await typed.register(exportRoutes);
       await typed.register(coverRoutes);
       await typed.register(maintenanceRoutes);
+      await typed.register(importRoutes);
+      await typed.register(gameeyeRoutes);
       api.setNotFoundHandler((request, reply) =>
         reply.code(404).send({ error: 'not_found', message: `No route ${request.method} ${request.url}` }),
       );
