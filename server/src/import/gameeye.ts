@@ -36,6 +36,8 @@ export interface PlannedItem {
   creators: string[];
   genres: string[];
   details: Record<string, unknown>;
+  /** The row's own title, platform and country, to find the item in GameEye's database. */
+  source: { title: string; platform: string; country: string | null };
   copies: PlannedCopy[];
 }
 
@@ -237,7 +239,7 @@ export function planGameEye(csv: string): GameEyePlan {
     const category = (r.Category ?? '').trim();
     const cat = category.toLowerCase();
     const platform = platformName(rawPlatform);
-    let item: Omit<PlannedItem, 'key' | 'copies' | 'region' | 'publisher' | 'creators' | 'genres'>;
+    let item: Omit<PlannedItem, 'key' | 'copies' | 'region' | 'publisher' | 'creators' | 'genres' | 'source'>;
     if (cat === 'toys to life' || cat.startsWith('toy')) {
       const line_ = text(rawPlatform) ?? 'Toys-to-life';
       const t = toyParts(rawTitle, line_);
@@ -270,6 +272,7 @@ export function planGameEye(csv: string): GameEyePlan {
         publisher: text(r.Publisher),
         creators: list(r.Developer),
         genres: list(r.Genre),
+        source: { title: rawTitle, platform: rawPlatform.trim(), country: text(r.Country) },
         copies: [],
       };
       items.set(key, planned);

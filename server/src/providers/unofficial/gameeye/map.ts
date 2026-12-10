@@ -297,3 +297,36 @@ export function unmatchedToCandidate(row: UnmatchedRow): Candidate {
     edition: c.edition && { ...c.edition, externalIds: {} },
   };
 }
+
+/**
+ * The item a GameEye collection export row names. Exports use the database's own title and
+ * platform name, so an exact match is tried first, then the title without its bracketed
+ * edition. Several regional releases can share both: the row's country picks one.
+ */
+export function findExportItem(db: Database.Database, title: string, platform: string, country: string | null): ItemRow | null {
+  const exact = db.prepare(`${SELECT} WHERE p.name = ? COLLATE NOCASE AND i.name = ? COLLATE NOCASE LIMIT 20`).all(platform, title) as ItemRow[];
+  let rows = exact;
+  if (!rows.length) {
+    const key = searchKey(brackets(title).base);
+    if (key.length < 2) return null;
+    rows = db
+      .prepare(`${SELECT} WHERE p.name = ? COLLATE NOCASE AND i.id IN (SELECT item_id FROM items_titles WHERE search_string = ?) LIMIT 20`)
+      .all(platform, key) as ItemRow[];
+    // Without the exact name, only take a release whose bracketed edition also fits.
+    const parts = brackets(title).parts.map((p) => p.toLowerCase());
+    rows = rows.filter((r) => {
+      const theirs = brackets(r.name).parts.map((p) => p.toLowerCase());
+      return theirs.length === parts.length && theirs.every((p) => parts.includes(p));
+    });
+  }
+  if (!rows.length) return null;
+  const c = (country ?? '').trim().toLowerCase();
+  const rank = (r: ItemRow) => (c && r.country?.toLowerCase() === c ? 2 : 0) + (r.release_type_id === 0 ? 1 : 0);
+  return [...rows].sort((a, b) => rank(b) - rank(a) || a.id - b.id)[0]!;
+}
+
+/** The item's barcode: a 12-digit UPC-A when it has one. */
+export function firstBarcode(db: Database.Database, itemId: number): string | null {
+  const row = db.prepare('SELECT upc FROM upcs WHERE item_id = ? ORDER BY length(upc), upc LIMIT 1').get(itemId) as { upc: string } | undefined;
+  return row?.upc ?? null;
+}

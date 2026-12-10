@@ -47,6 +47,8 @@ export function parseCsv(text: string): string[][] {
     if (!(row.length === 1 && row[0] === '')) rows.push(row);
     row = [];
   }
+  // A last line ending in a comma, with no newline after it.
+  if (row.length) rows.push(row);
   return rows;
 }
 
