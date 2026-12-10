@@ -99,7 +99,7 @@ export function Cover({
   src?: string | null;
   /** 'contain' fills the given box and shows the whole image, letterboxed, instead of the type's shape. */
   fit?: 'contain';
-  /** Media type: music covers are square, games keep their own shape, everything else is poster-shaped. */
+  /** Media type: music covers are square, games and products keep their own shape, everything else is poster-shaped. */
   type?: string;
   /** Tried when src is missing or fails to load, e.g. the TMDB poster behind a disc cover. */
   fallback?: string | null;
@@ -115,10 +115,13 @@ export function Cover({
   // Music is square. Game boxes vary (DVD-style, Switch, jewel case), so games keep the
   // image's own proportions, never cropped. Everything else is poster-shaped.
   // Movies and TV use the proportions of a disc case (about 4:5), so case art fits uncropped.
+  // Consoles, accessories, toys, cards and other items are product photos of any shape, so
+  // like games they keep their own proportions and are never cropped.
+  const natural = type === 'game' || isProduct(type);
   const shape = fit === 'contain'
     ? 'h-full w-full object-contain'
-    : type === 'music' ? 'aspect-square' : type === 'game' ? 'max-h-full object-contain' : isVideo(type) ? 'aspect-[4/5]' : 'aspect-[2/3]';
-  const placeholderShape = type === 'music' ? 'aspect-square' : isVideo(type) ? 'aspect-[4/5]' : 'aspect-[2/3]';
+    : type === 'music' ? 'aspect-square' : natural ? 'max-h-full object-contain' : isVideo(type) ? 'aspect-[4/5]' : 'aspect-[2/3]';
+  const placeholderShape = type === 'music' || isProduct(type) ? 'aspect-square' : isVideo(type) ? 'aspect-[4/5]' : 'aspect-[2/3]';
   if (!current) {
     return (
       <div className={cx('flex items-center justify-center rounded-md bg-neutral-800 p-2 text-center text-xs text-neutral-500', placeholderShape, className)}>
@@ -134,12 +137,13 @@ export function Cover({
       loading="lazy"
       referrerPolicy="no-referrer"
       onError={() => setStep((n) => n + 1)}
-      className={cx('rounded-md', type === 'game' || fit ? '' : 'bg-neutral-800 object-cover', shape, className)}
+      className={cx('rounded-md', natural || fit ? '' : 'bg-neutral-800 object-cover', shape, className)}
     />
   );
 }
 
 const isVideo = (type?: string) => type === 'movie' || type === 'tv';
+const isProduct = (type?: string) => type === 'hardware' || type === 'toys' || type === 'cards' || type === 'other';
 
 /**
  * The format band across the top of a disc case, in each format's usual colors. Where the
